@@ -70,7 +70,7 @@ export interface RunServiceDeps {
 
 const USAGE_KINDS: Record<RunKind, UsageKind> = {
   ask: "chat", brief: "brief", stage: "builder", capture: "recorder", "explore-summary": "chat",
-  automation: "workflow", recorder: "recorder", route: "chat", workflow: "workflow",
+  automation: "workflow", recorder: "recorder", route: "router", workflow: "workflow",
 };
 
 /** Runs that only read: they get read tools and nothing ever asks. */

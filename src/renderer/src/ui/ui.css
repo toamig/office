@@ -1750,38 +1750,102 @@ input[type="checkbox"][role="switch"]:focus-visible {
 .usage-link:hover {
   background: var(--hover);
 }
-.usage-bar {
-  display: block;
+/* The stacked bar: thin marks, 4 px rounded ends and 2 px surface gaps between segments. */
+.usage-stack {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+}
+.usage-stack > span {
+  min-width: 2px;
+  border-radius: 4px;
+}
+.usage-stack-thin {
   height: 8px;
-  border-radius: 999px;
-  background: var(--hover);
-  overflow: hidden;
 }
-.usage-bar > span {
+.usage-track {
   display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: var(--accent);
 }
-.usage-chart {
+.usage-stack-labels {
+  display: flex;
+  gap: 2px;
+  padding-top: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.usage-stack-labels > span {
+  display: grid;
+  min-width: 0;
+}
+.usage-legend {
+  display: grid;
+  gap: var(--space-1);
+  padding-top: var(--space-3);
+}
+.usage-legend-row {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) 4rem 8rem 9rem;
+  align-items: center;
+  gap: var(--space-3);
+}
+.usage-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.usage-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.usage-plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--space-4);
+}
+.plan-block {
+  display: grid;
+  gap: var(--space-2);
+}
+.plan-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.plan-popover {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+}
+.plan-block [data-tone="warn"] {
+  color: var(--attention-fg);
+}
+.plan-block [data-tone="bad"] {
+  color: var(--danger-fg);
+}
+.usage-columns {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   align-items: end;
   gap: 3px;
   height: 120px;
-}
-.usage-day {
-  display: flex;
-  height: 100%;
-  align-items: flex-end;
   border-bottom: 1px solid var(--line);
 }
-.usage-day > span {
+.usage-column {
+  display: flex;
+  height: 100%;
+  flex-direction: column-reverse;
+  gap: 2px;
+}
+.usage-column > span {
   display: block;
   width: 100%;
-  border-radius: 3px 3px 0 0;
-  background: var(--accent);
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
 }
 .usage-limit {
   height: 8px;

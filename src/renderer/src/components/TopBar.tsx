@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, BarChart3, PanelLeft, PanelRight, RefreshCw, Search } from "lucide-react";
+import { ArrowLeft, ArrowRight, PanelLeft, PanelRight, RefreshCw, Search } from "lucide-react";
 import { useInspector } from "../lib/inspector";
 import { office } from "../lib/ipc";
 import { useSidebarCollapsed } from "../lib/sidebar";
@@ -115,9 +115,6 @@ export function TopBar() {
         </BarButton>
       )}
       <UsageMeter />
-      <BarButton label="Usage" onClick={() => useUi.getState().navigate("usage")} testId="usage-button">
-        <BarChart3 size={16} />
-      </BarButton>
       <PendingBell />
       <Button onClick={() => void sync()} disabled={syncing} data-testid="sync-all">
         <RefreshCw size={14} className={syncing ? "animate-spin" : ""} />

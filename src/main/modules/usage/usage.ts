@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Db } from "../../core/db";
 import { providerLabel } from "../../../shared/catalogue";
 import {
-  USAGE_KIND_LABELS, UsageKind, emptyTotals, type LimitWindow, type UsageReport, type UsageRow, type UsageTotals, type UsageView,
+  USAGE_KIND_LABELS, UsageKind, emptyTotals, type LimitWindow, type ProviderLimits, type UsageData, type UsageFact, type UsageReport, type UsageRow, type UsageTotals, type UsageView,
 } from "../../../shared/usage";
 
 /** Who and what a turn belongs to. */
@@ -101,6 +101,44 @@ export class UsageService {
       COALESCE(SUM(cache_read_tokens), 0) AS cr, COALESCE(SUM(cache_write_tokens), 0) AS cw, SUM(cost_usd) AS cost FROM usage WHERE ${where}`).get(...args) as Row;
     add(totals, row);
     return totals;
+  }
+
+  /** What one provider used today. */
+  todayOf(provider: string): UsageTotals {
+    return this.sum("provider = ? AND day = ?", provider, localDay(this.now()));
+  }
+
+  /** The plan windows and today's use of each of the given providers, whether or not it reported any window. */
+  providerLimits(providers: string[]): ProviderLimits[] {
+    return providers.map((id) => {
+      const limits = this.limits(id);
+      return { id, windows: limits.windows, updatedAt: limits.updatedAt, today: this.todayOf(id) };
+    });
+  }
+
+  /** The last 30 days as facts, for the Usage page to group, filter and add up (shares are of weighted tokens). */
+  facts(names: UsageNames): UsageData {
+    const now = this.now();
+    const dayAgo = (days: number): string => localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days));
+    const rows = this.deps.db.prepare(`SELECT provider, model, kind, project_id, session_id, workflow_id, day, COUNT(*) AS n,
+      SUM(input_tokens) AS i, SUM(output_tokens) AS o, SUM(cache_read_tokens) AS cr, SUM(cache_write_tokens) AS cw, SUM(cost_usd) AS cost
+      FROM usage WHERE day >= ? GROUP BY provider, model, kind, project_id, session_id, workflow_id, day`).all(dayAgo(29)) as Row[];
+    const facts: UsageFact[] = rows.map((row) => ({
+      provider: row.provider, model: row.model, kind: row.kind, projectId: row.project_id, sessionId: row.session_id,
+      workflowId: row.workflow_id, day: row.day, turns: row.n, inputTokens: row.i, outputTokens: row.o,
+      cacheReadTokens: row.cr, cacheWriteTokens: row.cw, costUsd: row.cost,
+    }));
+    const projects: UsageData["projects"] = {};
+    const sessions: UsageData["sessions"] = {};
+    const workflows: UsageData["workflows"] = {};
+    for (const fact of facts) {
+      if (fact.projectId && !(fact.projectId in projects)) projects[fact.projectId] = names.project(fact.projectId) ?? "A project that is gone";
+      if (fact.sessionId && !(fact.sessionId in sessions)) sessions[fact.sessionId] = names.session(fact.sessionId) ?? { title: "A session that is gone", projectId: null };
+      if (fact.workflowId && !(fact.workflowId in workflows)) workflows[fact.workflowId] = names.workflow(fact.workflowId) ?? "A workflow that is gone";
+    }
+    const days: string[] = [];
+    for (let back = 29; back >= 0; back -= 1) days.push(dayAgo(back));
+    return { facts, days, projects, sessions, workflows };
   }
 
   /** Totals for today, 7 and 30 days, a daily series, and the breakdowns the Usage page shows. */

@@ -215,9 +215,13 @@ function registerSetupHandlers(ctx: AppContext): void {
   ctx.ipc.handle("setup.inventory", (req) => inventory.get(req.projectId));
   ctx.ipc.handle("tools.list", (req) => ctx.toolConfig.list(req.projectId));
   ctx.ipc.handle("usage.summary", () => ctx.usage.summary(usageNames(ctx.store, ctx.sessions)));
+  ctx.ipc.handle("usage.report", () => ctx.usage.facts(usageNames(ctx.store, ctx.sessions)));
   ctx.ipc.handle("usage.limits", () => {
     const limits = ctx.usage.limits("claude-code");
-    return { claudeCode: limits.windows.length > 0 ? limits.windows : null, updatedAt: limits.updatedAt };
+    return {
+      claudeCode: limits.windows.length > 0 ? limits.windows : null, updatedAt: limits.updatedAt,
+      providers: ctx.usage.providerLimits(ctx.providers.all().filter((provider) => provider.chatKind).map((provider) => provider.id)),
+    };
   });
   ctx.ipc.handle("usage.session", (req) => ctx.usage.forSession(req.sessionId));
   ctx.ipc.handle("devserver.state", (req) => ctx.devServers.state(req.sessionId));

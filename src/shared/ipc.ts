@@ -3,7 +3,7 @@ import { AutonomyLevel } from "./autonomy";
 import { ProviderCatalogue } from "./catalogue";
 import { OfficeConfirmation } from "./office-tools";
 import { SessionRecap } from "./recap";
-import { LimitWindow, UsageTotals, UsageView } from "./usage";
+import { LimitWindow, ProviderLimits, UsageData, UsageTotals, UsageView } from "./usage";
 import { InstalledPlugin, ToolEdit, ToolEditPreview, ToolEntry, ToolTest, ToolTestResult } from "./tool-config";
 import { CloudProjectRun, CloudSendTo, CloudState, CloudUsage } from "./cloud";
 import { ClaudeTaskView, Workflow, WorkflowResult, WorkflowView } from "./workflow";
@@ -294,7 +294,11 @@ export const channels = {
     res: z.array(InstalledPlugin),
   },
   "usage.summary": { req: z.void(), res: UsageView },
-  "usage.limits": { req: z.void(), res: z.object({ claudeCode: z.array(LimitWindow).nullable(), updatedAt: z.string().nullable() }) },
+  "usage.report": { req: z.void(), res: UsageData },
+  "usage.limits": {
+    req: z.void(),
+    res: z.object({ claudeCode: z.array(LimitWindow).nullable(), updatedAt: z.string().nullable(), providers: z.array(ProviderLimits) }),
+  },
   "usage.session": { req: z.object({ sessionId: z.string() }), res: UsageTotals },
   "devserver.state": { req: z.object({ sessionId: z.string() }), res: DevServerState },
   "devserver.suggest": { req: z.object({ sessionId: z.string() }), res: z.object({ command: z.string(), port: z.number().nullable() }).nullable() },

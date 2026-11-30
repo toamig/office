@@ -25,6 +25,7 @@ export const READ_CHANNELS: readonly ChannelName[] = [
   "tools.list",
   "usage.summary",
   "usage.limits",
+  "usage.report",
   "usage.session",
   "devserver.state",
   "devserver.suggest",

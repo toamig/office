@@ -11,10 +11,11 @@ import { z } from "zod";
  *   part, cached_input_tokens, output_tokens including reasoning). It reports no cost and no plan limits on that stream.
  */
 
-export const UsageKind = z.enum(["chat", "workflow", "builder", "recorder", "brief", "upkeep", "other"]);
+export const UsageKind = z.enum(["chat", "workflow", "builder", "recorder", "brief", "upkeep", "cloud", "learning", "router", "other"]);
 export type UsageKind = z.infer<typeof UsageKind>;
 export const USAGE_KIND_LABELS: Record<UsageKind, string> = {
-  chat: "Chat and sessions", workflow: "Workflows", builder: "Builders", recorder: "Recorder", brief: "Brief", upkeep: "Upkeep", other: "Other",
+  chat: "Chat and sessions", workflow: "Workflows", builder: "Builders", recorder: "Recorder", brief: "Brief", upkeep: "Upkeep",
+  cloud: "Cloud routines", learning: "Learning", router: "Request router", other: "Other",
 };
 
 /** One model's share of a turn or a run. */
@@ -150,3 +151,42 @@ export const UsageView = z.object({
   }),
 });
 export type UsageView = z.infer<typeof UsageView>;
+
+/** One row of recorded use: what one provider and model used for one kind of work, in one place, on one day. */
+export const UsageFact = z.object({
+  provider: z.string(),
+  model: z.string().nullable(),
+  kind: z.string(),
+  projectId: z.string().nullable(),
+  sessionId: z.string().nullable(),
+  workflowId: z.string().nullable(),
+  day: z.string(),
+  turns: z.number(),
+  inputTokens: z.number(),
+  outputTokens: z.number(),
+  cacheReadTokens: z.number(),
+  cacheWriteTokens: z.number(),
+  /** The cost the program reported, or null when it reports none (Codex). */
+  costUsd: z.number().nullable(),
+});
+export type UsageFact = z.infer<typeof UsageFact>;
+
+/** The last 30 days as facts, with the names of the projects, sessions and workflows they mention. */
+export const UsageData = z.object({
+  facts: z.array(UsageFact),
+  /** The last 30 local days, oldest first. */
+  days: z.array(z.string()),
+  projects: z.record(z.string(), z.string()),
+  sessions: z.record(z.string(), z.object({ title: z.string(), projectId: z.string().nullable() })),
+  workflows: z.record(z.string(), z.string()),
+});
+export type UsageData = z.infer<typeof UsageData>;
+
+/** One provider's plan windows, when it reports any, and what it used today. */
+export const ProviderLimits = z.object({
+  id: z.string(),
+  windows: z.array(LimitWindow),
+  updatedAt: z.string().nullable(),
+  today: UsageTotals,
+});
+export type ProviderLimits = z.infer<typeof ProviderLimits>;
