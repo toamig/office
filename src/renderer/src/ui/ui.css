@@ -1063,15 +1063,67 @@ input[type="radio"] {
   background: var(--bg);
 }
 
-/* Setup: panels side by side where there is room, each as wide as its content needs. */
+/* Setup: one readable column, like a settings page. */
 .setup-grid {
   display: grid;
-  align-items: start;
+  align-content: start;
   gap: var(--space-4);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
+  width: 100%;
+  max-width: 880px;
 }
 .setup-grid > .span-all {
-  grid-column: 1 / -1;
+  grid-column: auto;
+}
+
+/* A setting: label and help on the left, the control on the right. */
+.ui-card-body:has(> .setting-row) {
+  padding-block: var(--space-1);
+}
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+}
+.setting-row + .setting-row {
+  border-top: 1px solid var(--line);
+}
+.setting-row[data-stack="true"] {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+.setting-text {
+  min-width: 0;
+  flex: 1;
+}
+.setting-title {
+  font-weight: 500;
+}
+.setting-help {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  max-width: 72ch;
+}
+.setting-row .ui-path {
+  font-weight: 400;
+}
+.setting-help .ui-path {
+  font-size: var(--text-xs);
+}
+.setting-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.setting-row[data-stack="true"] .setting-control {
+  justify-content: flex-start;
 }
 
 .scan-row {

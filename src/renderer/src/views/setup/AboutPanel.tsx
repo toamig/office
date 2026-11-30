@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { UpdateStatus } from "@shared/models";
 import { office } from "../../lib/ipc";
-import { Button, Card, StatusBadge, notifyError } from "../../ui";
+import { Button, Card, SettingRow, StatusBadge, notifyError } from "../../ui";
 
 const label: Record<UpdateStatus["state"], string> = {
   disabled: "Updates are off",
@@ -34,12 +34,10 @@ export function AboutPanel() {
     <Card title="About Office" testId="panel-about">
       <div data-testid="about">
         {status && (
-          <div className="grid gap-3">
-            <dl className="ui-dl">
-              <dt>Version</dt>
-              <dd className="num">{status.version}</dd>
-              <dt>Updates</dt>
-              <dd className="ui-badges">
+          <>
+            <SettingRow title="Version"><span className="num">{status.version}</span></SettingRow>
+            <SettingRow title="Updates" help={status.detail}>
+              <span className="ui-badges">
                 <StatusBadge
                   status={
                     status.state === "error"
@@ -55,10 +53,7 @@ export function AboutPanel() {
                 {status.newVersion && (
                   <StatusBadge status="info" label={`New version ${status.newVersion}`} />
                 )}
-              </dd>
-            </dl>
-            {status.detail && <div className="ui-muted">{status.detail}</div>}
-            <div className="flex gap-2">
+              </span>
               <Button disabled={!status.enabled} onClick={check} data-testid="update-check">
                 Check for updates
               </Button>
@@ -71,8 +66,8 @@ export function AboutPanel() {
                   Restart and install
                 </Button>
               )}
-            </div>
-          </div>
+            </SettingRow>
+          </>
         )}
       </div>
     </Card>

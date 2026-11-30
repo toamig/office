@@ -5,7 +5,7 @@ export { Select as Dropdown } from "../components/Select";
 export { Segmented as SegmentedControl } from "../components/Segmented";
 export { Tabs, type TabItem } from "./Tabs";
 export { Dialog } from "./Dialog";
-export { Card, ListRow, Table, type Column } from "./Surface";
+export { Card, ListRow, SettingRow, Table, type Column } from "./Surface";
 export { StatusBadge, CountPill, Kbd } from "./Status";
 export { Skeleton, Spinner, EmptyState, Banner } from "./Feedback";
 export {

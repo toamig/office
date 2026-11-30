@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "../../lib/hooks";
 import { office } from "../../lib/ipc";
-import { Button, Card, Dialog, notifyDone, notifyError } from "../../ui";
+import { Button, Card, Dialog, SettingRow, notifyDone, notifyError } from "../../ui";
 
 export function GitRulesPanel({ projectId }: { projectId?: string }) {
   const status = useQuery("rules.gitStatus", { projectId }, ["workspace.changed", "rules.changed"]);
@@ -25,17 +25,15 @@ export function GitRulesPanel({ projectId }: { projectId?: string }) {
     }
   };
   return <Card title={projectId ? "Project Git rules" : "Brain Git rules"}>
-    <p className="mb-2 ui-muted">{projectId
+    <SettingRow title="Check commits" help={projectId
       ? "Check staged files and commit messages using the Brain rule pack."
-      : "Check Brain commits and sync them after they are saved."}</p>
-    {repos.map((repo) => <div key={repo.name} className="ui-line">
-      <span className="ui-line-main">{repo.name}</span>
-      <span className="ui-muted">{repo.installed ? "Enabled" : "Off"}</span>
-    </div>)}
-    <div className="flex flex-wrap gap-2 pt-2">
+      : "Check Brain commits and sync them after they are saved."}>
       {!all && <Button disabled={busy} onClick={() => setChange(true)}>Enable Git rules</Button>}
       {some && <Button disabled={busy} onClick={() => setChange(false)}>Remove Git rules</Button>}
-    </div>
+    </SettingRow>
+    {repos.map((repo) => <SettingRow key={repo.name} title={repo.name}>
+      <span className="ui-muted">{repo.installed ? "Enabled" : "Off"}</span>
+    </SettingRow>)}
     {change !== undefined && <Dialog title={change ? "Enable Git rules" : "Remove Git rules"}
       onClose={() => { if (!busy) setChange(undefined); }} footer={<>
         <Button disabled={busy} onClick={() => setChange(undefined)}>Cancel</Button>

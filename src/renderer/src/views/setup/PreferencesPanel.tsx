@@ -1,7 +1,7 @@
 import { FolderOpen } from "lucide-react";
 import { useState } from "react";
 import type { AppSettingsPatch } from "@shared/models";
-import { Button, Card, SegmentedControl as Segmented, notifyDone, notifyError } from "../../ui";
+import { Button, Card, SegmentedControl as Segmented, SettingRow, notifyDone, notifyError } from "../../ui";
 import { office } from "../../lib/ipc";
 import { useQuery } from "../../lib/hooks";
 import { PALETTES } from "@shared/theme";
@@ -90,9 +90,8 @@ export function PreferencesPanel({ part }: { part: "general" | "folders" | "noti
       {part === "general" && (
         <Card title="Appearance" testId="panel-appearance">
           {s && (
-            <div className="grid gap-2.5">
-              <div className="flex items-center gap-4">
-                <span className="w-28">Theme</span>
+            <>
+              <SettingRow title="Theme" help="Follow Windows, or always light or dark.">
                 <Segmented
                   label="Theme"
                   value={s.theme}
@@ -103,9 +102,8 @@ export function PreferencesPanel({ part }: { part: "general" | "folders" | "noti
                     { value: "dark", label: "Dark", testId: "theme-dark" },
                   ]}
                 />
-              </div>
-              <div className="flex items-center gap-4">
-                <span className="w-28">Accent colour</span>
+              </SettingRow>
+              <SettingRow title="Accent colour" help="Used for the main button, selection and links.">
                 <input
                   type="color"
                   value={s.accent || PALETTES[theme].accent}
@@ -113,9 +111,8 @@ export function PreferencesPanel({ part }: { part: "general" | "folders" | "noti
                   aria-label="Accent colour"
                   data-testid="accent"
                 />
-              </div>
-              <div className="flex items-center gap-4">
-                <span className="w-28">Density</span>
+              </SettingRow>
+              <SettingRow title="Density" help="Compact fits more rows on the screen.">
                 <Segmented
                   label="Density"
                   value={s.density}
@@ -125,133 +122,117 @@ export function PreferencesPanel({ part }: { part: "general" | "folders" | "noti
                     { value: "compact", label: "Compact", testId: "density-compact" },
                   ]}
                 />
-              </div>
-            </div>
+              </SettingRow>
+            </>
           )}
         </Card>
       )}
       {part === "general" && (
         <Card title="Sessions" testId="panel-sessions">
           {s && (
-            <div className="mb-3 grid gap-1">
-              <span className="ui-label">Default autonomy</span>
-              <AutonomyPicker value={s.autonomy} label="Default autonomy" onChange={(autonomy) => set({ autonomy })} />
-            </div>
-          )}
-          {s && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span>Ask whether a session is still needed after</span>
-              <input
-                type="number"
-                min={1}
-                max={60}
-                className="w-20"
-                value={s.sessionIdleDays}
-                aria-label="Days before a session is asked about"
-                data-testid="session-idle-days"
-                onChange={(e) => {
-                  const days = Number(e.target.value);
-                  if (Number.isInteger(days) && days >= 1 && days <= 60)
-                    void set({ sessionIdleDays: days });
-                }}
-              />
-              <span>days of doing nothing.</span>
-              <span className="ui-helper w-full">
-                It asks once, with Wrap up and Keep. Keep starts the time again.
-              </span>
-            </div>
-          )}
-          {s && (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <span>Let the assistant run at most</span>
-              <input
-                type="number"
-                min={1}
-                max={12}
-                className="w-20"
-                value={s.maxRunningSessions}
-                aria-label="Sessions the assistant may run at once"
-                data-testid="max-running-sessions"
-                onChange={(e) => {
-                  const count = Number(e.target.value);
-                  if (Number.isInteger(count) && count >= 1 && count <= 12) void set({ maxRunningSessions: count });
-                }}
-              />
-              <span>sessions at once.</span>
-              <span className="ui-helper w-full">
-                When a chat starts more, the extra ones wait for a free place.
-              </span>
-            </div>
+            <>
+              <SettingRow title="Default autonomy" help="How freely a new session may act before it asks you.">
+                <AutonomyPicker value={s.autonomy} label="Default autonomy" onChange={(autonomy) => set({ autonomy })} />
+              </SettingRow>
+              <SettingRow title="Ask whether a session is still needed"
+                help="After this many days of doing nothing it asks once, with Wrap up and Keep. Keep starts the time again.">
+                <input
+                  type="number"
+                  min={1}
+                  max={60}
+                  className="w-20"
+                  value={s.sessionIdleDays}
+                  aria-label="Days before a session is asked about"
+                  data-testid="session-idle-days"
+                  onChange={(e) => {
+                    const days = Number(e.target.value);
+                    if (Number.isInteger(days) && days >= 1 && days <= 60)
+                      void set({ sessionIdleDays: days });
+                  }}
+                />
+                <span className="ui-muted">days</span>
+              </SettingRow>
+              <SettingRow title="Sessions the assistant runs at once"
+                help="When a chat starts more, the extra ones wait for a free place.">
+                <input
+                  type="number"
+                  min={1}
+                  max={12}
+                  className="w-20"
+                  value={s.maxRunningSessions}
+                  aria-label="Sessions the assistant may run at once"
+                  data-testid="max-running-sessions"
+                  onChange={(e) => {
+                    const count = Number(e.target.value);
+                    if (Number.isInteger(count) && count >= 1 && count <= 12) void set({ maxRunningSessions: count });
+                  }}
+                />
+              </SettingRow>
+            </>
           )}
         </Card>
       )}
       {part === "general" && (
         <Card title="Background" testId="panel-background">
           {s && (
-            <label className="flex items-center gap-2">
+            <SettingRow title="Start Office with Windows"
+              help="Office starts minimised to the tray. While a scheduled workflow is on, closing the window keeps Office running in the tray, so the workflow still runs. Quit is in the tray menu.">
               <input type="checkbox" checked={s.startWithWindows} data-testid="start-with-windows"
+                aria-label="Start Office with Windows"
                 onChange={(event) => void set({ startWithWindows: event.target.checked })} />
-              Start Office with Windows
-            </label>
+            </SettingRow>
           )}
-          <p className="ui-helper">
-            Office then starts minimised to the tray. While a scheduled workflow is on, closing the window keeps Office
-            running in the tray, so the workflow still runs. Quit is in the tray menu.
-          </p>
         </Card>
       )}
       {part === "folders" && (
         <Card title="Art vault" testId="panel-art-vault">
           {s && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="w-28">Folder</span>
-              <input
-                className="min-w-[280px] flex-1"
-                placeholder="A folder outside your project repos"
-                value={artRoot ?? s.artVaultRoot}
-                onChange={(e) => setArtRoot(e.target.value)}
-                aria-label="Art vault folder"
-                data-testid="art-vault"
-              />
-              <Button
-                onClick={() =>
-                  void office.invoke("setup.pickFolder", { title: "Choose the Art vault folder" }).then((folder) => {
-                    if (!folder) return;
-                    // A folder picked with Browse is saved at once, like every other path field.
-                    void set({ artVaultRoot: folder }).then(() => {
+            <SettingRow stack title="Folder" help="A finished Art request is copied to a folder named after its project in here.">
+              <div className="flex w-full items-center gap-2">
+                <input
+                  className="min-w-0 flex-1"
+                  placeholder="A folder outside your project repos"
+                  value={artRoot ?? s.artVaultRoot}
+                  onChange={(e) => setArtRoot(e.target.value)}
+                  aria-label="Art vault folder"
+                  data-testid="art-vault"
+                />
+                <Button
+                  onClick={() =>
+                    void office.invoke("setup.pickFolder", { title: "Choose the Art vault folder" }).then((folder) => {
+                      if (!folder) return;
+                      // A folder picked with Browse is saved at once, like every other path field.
+                      void set({ artVaultRoot: folder }).then(() => {
+                        setArtRoot(null);
+                        notifyDone("Saved", undefined, "preferences");
+                      });
+                    })
+                  }
+                  data-testid="art-vault-browse"
+                >
+                  <FolderOpen size={14} /> Browse
+                </Button>
+                <Button
+                  onClick={() =>
+                    void set({ artVaultRoot: (artRoot ?? s.artVaultRoot).trim() }).then(() => {
                       setArtRoot(null);
                       notifyDone("Saved", undefined, "preferences");
-                    });
-                  })
-                }
-                data-testid="art-vault-browse"
-              >
-                <FolderOpen size={14} /> Browse
-              </Button>
-              <Button
-                onClick={() =>
-                  void set({ artVaultRoot: (artRoot ?? s.artVaultRoot).trim() }).then(() => {
-                    setArtRoot(null);
-                    notifyDone("Saved", undefined, "preferences");
-                  })
-                }
-                data-testid="art-vault-save"
-              >
-                Save
-              </Button>
-              <span className="ui-helper w-full">
-                A finished Art request is copied to a folder named after its project in here.
-              </span>
-            </div>
+                    })
+                  }
+                  data-testid="art-vault-save"
+                >
+                  Save
+                </Button>
+              </div>
+            </SettingRow>
           )}
         </Card>
       )}
       {part === "notifications" && (
         <Card title="Notification rules" testId="panel-notification-rules">
           {s && rules && (
-            <div className="grid gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="w-28">Quiet hours</span>
+            <>
+              <SettingRow title="Quiet hours" help="Urgent alerts are held back, but still land in the inbox.">
                 <input
                   type="time"
                   value={s.quietHours?.from ?? "22:00"}
@@ -263,7 +244,7 @@ export function PreferencesPanel({ part }: { part: "general" | "folders" | "noti
                     })
                   }
                 />
-                to
+                <span className="ui-muted">to</span>
                 <input
                   type="time"
                   value={s.quietHours?.to ?? "07:00"}
@@ -280,15 +261,11 @@ export function PreferencesPanel({ part }: { part: "general" | "folders" | "noti
                 ) : (
                   <span className="ui-muted">Off</span>
                 )}
-                <span className="text-[length:var(--text-xs)] ui-muted">
-                  Urgent alerts are held back, but still land in the inbox.
-                </span>
-              </div>
-              <div>
-                <div className="mb-1">Muted projects</div>
-                <div className="flex flex-wrap gap-3">
+              </SettingRow>
+              <SettingRow stack title="Muted projects" help="Nothing from a muted project raises an alert.">
+                <div className="flex flex-wrap gap-x-5 gap-y-1">
                   {(projects.data ?? []).map((p) => (
-                    <label key={p.id} className="flex items-center gap-1">
+                    <label key={p.id} className="flex items-center gap-2">
                       <input
                         type="checkbox"
                         checked={rules.mutedProjects.includes(p.id)}
@@ -300,17 +277,16 @@ export function PreferencesPanel({ part }: { part: "general" | "folders" | "noti
                           )
                         }
                         data-testid={`mute-${p.id}`}
-                      />{" "}
+                      />
                       {p.name}
                     </label>
                   ))}
                 </div>
-              </div>
-              <div>
-                <div className="mb-1">What counts as urgent (desktop alert and phone ping)</div>
-                <div className="flex flex-wrap gap-x-4 gap-y-1">
+              </SettingRow>
+              <SettingRow stack title="What counts as urgent" help="These raise a desktop alert and a phone ping.">
+                <div className="grid grid-cols-3 gap-x-6 gap-y-1.5">
                   {KINDS.map(([k, name]) => (
-                    <label key={k} className="flex items-center gap-1">
+                    <label key={k} className="flex items-center gap-2">
                       <input
                         type="checkbox"
                         checked={rules.urgent.includes(k)}
@@ -322,53 +298,51 @@ export function PreferencesPanel({ part }: { part: "general" | "folders" | "noti
                           )
                         }
                         data-testid={`urgent-${k}`}
-                      />{" "}
+                      />
                       {name}
                     </label>
                   ))}
                 </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="w-28">Phone pings</span>
-                <input
-                  className="min-w-[280px] flex-1"
-                  placeholder="https://ntfy.sh/your-private-topic"
-                  value={topic ?? rules.ntfyTopicUrl ?? ""}
-                  onChange={(e) => setTopic(e.target.value)}
-                  aria-label="ntfy topic URL"
-                  data-testid="ntfy-url"
-                />
-                <Button
-                  onClick={() =>
-                    void run(async () => {
-                      await office.invoke("notifications.setRules", {
-                        ntfyTopicUrl: topic ?? rules.ntfyTopicUrl ?? "",
-                      });
-                      setTopic(null);
-                      notifyDone("Saved", undefined, "preferences");
-                    })
-                  }
-                  data-testid="ntfy-save"
-                >
-                  Save
-                </Button>
-                <Button
-                  onClick={() =>
-                    void run(async () => {
-                      await office.invoke("notifications.testPing");
-                      notifyDone("Test ping sent", "Check your phone.", "preferences");
-                    })
-                  }
-                  data-testid="ntfy-test"
-                >
-                  Send a test ping
-                </Button>
-                <div className="basis-full text-[length:var(--text-xs)] ui-muted">
-                  Anyone who knows the topic can read the pings, so pick a hard-to-guess name. Only
-                  urgent notifications are sent.
+              </SettingRow>
+              <SettingRow stack title="Phone pings"
+                help="Anyone who knows the topic can read the pings, so pick a hard-to-guess name. Only urgent notifications are sent.">
+                <div className="flex w-full items-center gap-2">
+                  <input
+                    className="min-w-0 flex-1"
+                    placeholder="https://ntfy.sh/your-private-topic"
+                    value={topic ?? rules.ntfyTopicUrl ?? ""}
+                    onChange={(e) => setTopic(e.target.value)}
+                    aria-label="ntfy topic URL"
+                    data-testid="ntfy-url"
+                  />
+                  <Button
+                    onClick={() =>
+                      void run(async () => {
+                        await office.invoke("notifications.setRules", {
+                          ntfyTopicUrl: topic ?? rules.ntfyTopicUrl ?? "",
+                        });
+                        setTopic(null);
+                        notifyDone("Saved", undefined, "preferences");
+                      })
+                    }
+                    data-testid="ntfy-save"
+                  >
+                    Save
+                  </Button>
+                  <Button
+                    onClick={() =>
+                      void run(async () => {
+                        await office.invoke("notifications.testPing");
+                        notifyDone("Test ping sent", "Check your phone.", "preferences");
+                      })
+                    }
+                    data-testid="ntfy-test"
+                  >
+                    Send a test ping
+                  </Button>
                 </div>
-              </div>
-            </div>
+              </SettingRow>
+            </>
           )}
         </Card>
       )}

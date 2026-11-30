@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "../lib/hooks";
-import { Button, Card, Page } from "../ui";
+import { Button, Card, Page, SettingRow } from "../ui";
 import { AboutPanel } from "./setup/AboutPanel";
 import { BackgroundAiPanel } from "./setup/BackgroundAiPanel";
 import { BrainSyncPanel } from "./setup/BrainSyncPanel";
@@ -37,7 +37,7 @@ export function Setup() {
   const configured = w?.configured === true;
   return (
     <Page title="Setup" subtitle="Your programs, folders and preferences." testId="setup">
-      <div className="grid gap-6 md:grid-cols-[11rem_minmax(0,1fr)]">
+      <div className="grid gap-8 md:grid-cols-[11rem_minmax(0,1fr)]">
         <nav aria-label="Setup sections" className="flex gap-1 md:flex-col" data-testid="setup-sections">
           {SECTIONS.map((entry) => (
             <button key={entry.id} type="button" className="sidebar-item" data-active={section === entry.id}
@@ -58,21 +58,22 @@ export function Setup() {
               </div>
             )}
             {configured && !showWizard && (
-              <Card title="Workspace" testId="panel-workspace" action={<Button onClick={() => setRerun(true)}>Change</Button>}>
-                <dl className="ui-dl" data-testid="workspace-summary">
-                  <dt>Workspace folder</dt>
-                  <dd className="break-all">{w.workspaceRoot}</dd>
-                  <dt>Config file</dt>
-                  <dd className="break-all">{w.workspaceConfigPath}</dd>
-                  <dt>Projects folder</dt>
-                  <dd className="break-all">{w.projectsRoot}</dd>
-                  <dt>Projects</dt>
-                  <dd>{w.workspace?.projects.length ?? 0}</dd>
-                </dl>
+              <Card title="Workspace" testId="panel-workspace" action={<Button size="sm" onClick={() => setRerun(true)}>Change</Button>}>
+                <div data-testid="workspace-summary">
+                  <SettingRow stack title="Workspace folder" help="Where your notes and the workspace file live.">
+                    <div className="ui-path break-all">{w.workspaceRoot}</div>
+                  </SettingRow>
+                  <SettingRow stack title="Workspace file" help="The list of your projects and rules.">
+                    <div className="ui-path break-all">{w.workspaceConfigPath}</div>
+                  </SettingRow>
+                  <SettingRow title="Projects in the workspace">
+                    <span className="num">{w.workspace?.projects.length ?? 0}</span>
+                  </SettingRow>
+                </div>
               </Card>
             )}
             {configured && (
-              <Card title="Projects folder" testId="panel-projects-folder">
+              <Card title="Projects" testId="panel-projects-folder">
                 <ProjectsStep onDone={workspace.reload} />
               </Card>
             )}

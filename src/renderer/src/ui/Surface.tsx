@@ -45,6 +45,34 @@ export function Card({
   );
 }
 
+/**
+ * One setting: the label on the left, one line of help under it, the control on the right. `stack` puts the control
+ * under the text instead, for a control that needs the width (a list of choices, a long path).
+ */
+export function SettingRow({
+  title,
+  help,
+  children,
+  stack = false,
+  testId,
+}: {
+  title: ReactNode;
+  help?: ReactNode;
+  children?: ReactNode;
+  stack?: boolean;
+  testId?: string;
+}) {
+  return (
+    <div className="setting-row" data-stack={stack ? "true" : undefined} data-testid={testId}>
+      <div className="setting-text">
+        <div className="setting-title">{title}</div>
+        {help && <div className="setting-help">{help}</div>}
+      </div>
+      {children !== undefined && children !== null && <div className="setting-control">{children}</div>}
+    </div>
+  );
+}
+
 /** A row of a list: leading content, the main text, and trailing content; selectable and clickable. */
 export function ListRow({
   leading,

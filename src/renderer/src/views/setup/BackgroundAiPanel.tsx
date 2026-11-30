@@ -3,7 +3,7 @@ import type { AppSettingsPatch } from "@shared/models";
 import { office } from "../../lib/ipc";
 import { useQuery } from "../../lib/hooks";
 import { useCatalogue } from "../../lib/catalogue";
-import { Card, Group, Input, ModelPicker, notifyError } from "../../ui";
+import { Card, Group, Input, ModelPicker, SettingRow, notifyError } from "../../ui";
 
 function Job({ label, enabled, toggle, children, disabled, note }: {
   label: string; enabled: boolean; toggle: (on: boolean) => void; children?: ReactNode; disabled?: boolean;
@@ -11,14 +11,17 @@ function Job({ label, enabled, toggle, children, disabled, note }: {
   note?: string;
 }) {
   return (
-    <div className="ui-line flex-wrap">
-      <label className="flex min-w-36 items-center gap-2 font-medium">
-        <input type="checkbox" checked={enabled} disabled={disabled} onChange={(event) => toggle(event.target.checked)} />
-        {label}
-      </label>
+    <SettingRow
+      title={
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={enabled} disabled={disabled} onChange={(event) => toggle(event.target.checked)} />
+          {label}
+        </label>
+      }
+      help={note ? <span data-testid="job-note">{note}</span> : undefined}
+    >
       {children}
-      {note && <p className="ui-line-sub m-0 basis-full" data-testid="job-note">{note}</p>}
-    </div>
+    </SettingRow>
   );
 }
 
@@ -54,7 +57,8 @@ export function BackgroundAiPanel() {
     <Card title="Background AI" testId="panel-background-ai">
       {s && (
         <>
-          <Job label="Morning brief" enabled={s.briefEnabled} toggle={(briefEnabled) => void set({ briefEnabled })}>
+          <Job label="Morning brief" enabled={s.briefEnabled} toggle={(briefEnabled) => void set({ briefEnabled })}
+            note="A short summary of where things stand, ready at the time you choose.">
             <JobModel job="Morning brief" provider={s.briefProvider} model={s.briefModel} automatic="Automatic: Sonnet"
               save={(briefProvider, briefModel) => void set({ briefProvider, briefModel })} />
             <Input type="time" hideLabel label="Morning brief time" value={s.briefTime}
@@ -72,17 +76,16 @@ export function BackgroundAiPanel() {
               }} />
             <span className="ui-line-sub">idle minutes or at wrap-up</span>
           </Job>
-          <Job label="Learning" enabled={s.learningEnabled} toggle={(learningEnabled) => void set({ learningEnabled })}>
-            <span className="ui-line-sub">Uses the recorder’s model and schedule</span>
-          </Job>
-          <Job label="Request router" enabled={s.requestRouterEnabled} toggle={(requestRouterEnabled) => void set({ requestRouterEnabled })}>
+          <Job label="Learning" enabled={s.learningEnabled} toggle={(learningEnabled) => void set({ learningEnabled })}
+            note="Uses the recorder’s model and schedule." />
+          <Job label="Request router" enabled={s.requestRouterEnabled} toggle={(requestRouterEnabled) => void set({ requestRouterEnabled })}
+            note="Picks the project a request belongs to when you send it.">
             <JobModel job="Request router" provider={s.requestRouterProvider} model={s.requestRouterModel}
               save={(requestRouterProvider, requestRouterModel) => void set({ requestRouterProvider, requestRouterModel })} />
-            <span className="ui-line-sub">When you send a request</span>
           </Job>
         </>
       )}
-      <Group>Workflows</Group>
+      {(workflows.data?.length ?? 0) > 0 && <Group>Workflows</Group>}
       {workflows.error && <p className="ui-bad">{workflows.error}</p>}
       {workflows.data?.map((workflow) => (
         <Job key={workflow.id} label={workflow.name} enabled={workflow.enabled}

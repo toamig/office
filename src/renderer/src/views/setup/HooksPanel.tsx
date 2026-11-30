@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Card, Dialog, StatusBadge, notifyDone, notifyError } from "../../ui";
+import { Button, Card, Dialog, SettingRow, ShortPath, StatusBadge, notifyDone, notifyError } from "../../ui";
 import { office } from "../../lib/ipc";
 import { useQuery } from "../../lib/hooks";
 
@@ -120,12 +120,8 @@ export function HooksPanel({ title = "Agent notifications" }: { title?: string }
         {(["claude", "codex"] as const).map((target) => {
           const s = status.data?.[target];
           return (
-            <div key={target} className="ui-line" data-testid={`hooks-${target}`}>
-              <div className="ui-line-main">
-                <div className="font-medium">{labels[target]}</div>
-                <div className="text-[length:var(--text-sm)] ui-muted">{explain[target]}</div>
-                <div className="break-all text-[length:var(--text-xs)] ui-muted">{s?.path}</div>
-              </div>
+            <SettingRow key={target} testId={`hooks-${target}`} title={labels[target]}
+              help={<>{explain[target]}{s?.path && <span className="mt-1 block"><ShortPath path={s.path} /></span>}</>}>
               {s?.installed ? (
                 <StatusBadge status="installed" />
               ) : (
@@ -147,7 +143,7 @@ export function HooksPanel({ title = "Agent notifications" }: { title?: string }
                   Install
                 </Button>
               )}
-            </div>
+            </SettingRow>
           );
         })}
       </div>
