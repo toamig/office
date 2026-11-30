@@ -5,6 +5,7 @@ import { UpdateService, type UpdaterLike } from "../main/core/update";
 import { registerHandlers } from "../main/handlers";
 import { registerShellHandlers } from "../main/shell-handlers";
 import { createHostPlatform } from "./platform";
+import { seedUsage, type UsageSeedTargets } from "./usage-seed";
 import { startHostServer } from "./server";
 
 /**
@@ -50,6 +51,16 @@ async function main(): Promise<void> {
               else process.env[k] = v;
             }
             return null;
+          }
+          if (op === "seedUsage") {
+            const rows = seedUsage(ctx.db, a as unknown as UsageSeedTargets);
+            const hours = (n: number): string => new Date(Date.now() + n * 3_600_000).toISOString();
+            ctx.usage.setLimits("claude-code", [
+              { key: "five_hour", label: "5-hour", utilization: 0.42, resetsAt: hours(3), status: null },
+              { key: "seven_day", label: "Weekly", utilization: 0.71, resetsAt: hours(80), status: null },
+            ]);
+            ctx.bus.emit("usage.changed", {});
+            return rows;
           }
           if (op === "menu") state.menuAnswers.push((a["choose"] as string | null) ?? null);
           else if (op === "folder") state.folderAnswers.push((a["path"] as string | null) ?? null);

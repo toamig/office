@@ -50,7 +50,7 @@ function WhereItWent({ shares }: { shares: GroupShare[] }) {
       <div className="usage-stack-labels" aria-hidden="true">
         {shares.map((share) => (
           <span key={share.group.id} style={{ flex: share.share }} title={groupTip(share)}>
-            <span className="truncate">{share.group.label}</span>
+            <span className="truncate">{share.share >= 0.12 ? share.group.label : " "}</span>
             <span className="tabular-nums">{percentLabel(share.share)}</span>
           </span>
         ))}

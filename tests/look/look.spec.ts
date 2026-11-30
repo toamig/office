@@ -40,6 +40,17 @@ for (const size of SIZES) {
       await page.evaluate(() => window.office.invoke("settings.set", { theme: "dark" }));
       // Some history so Home, Sessions and Usage have something to show.
       await page.evaluate(() => window.office.invoke("sessions.start", { projectId: "alpha", providerId: "claude-code", mode: "chat" }));
+      // A month of mixed usage, filed under real sessions and workflows, so the Usage page has something to show.
+      const targets = await page.evaluate(async () => {
+        await window.office.invoke("sessions.start", { projectId: "beta", providerId: "codex", mode: "chat" });
+        const sessions = await window.office.invoke("sessions.list", {});
+        const workflows = await window.office.invoke("workflows.list");
+        return {
+          sessions: sessions.filter((row) => row.projectId).map((row) => ({ id: row.id, projectId: row.projectId as string })).reverse(),
+          workflows: workflows.map((flow) => ({ id: flow.id, projectId: null })),
+        };
+      });
+      await app.control("seedUsage", targets);
 
       if (wanted("home")) { await view(page, "home"); await shot(page, size.name, "home"); }
 
@@ -91,6 +102,12 @@ for (const size of SIZES) {
           await page.waitForTimeout(600);
         } else await view(page, id);
         await shot(page, size.name, id);
+        if (id === "usage") {
+          // The whole page in one picture.
+          await page.setViewportSize({ width: size.width, height: 2600 });
+          await shot(page, size.name, "usage-full");
+          await page.setViewportSize({ width: size.width, height: size.height });
+        }
       }
 
       for (const section of ["general", "folders", "programs", "rules", "notifications", "background", "advanced", "about"]) {

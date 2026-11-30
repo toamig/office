@@ -1842,6 +1842,8 @@ input[type="checkbox"][role="switch"]:focus-visible {
 .usage-stack-labels > span {
   display: grid;
   min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
 }
 .usage-legend {
   display: grid;
@@ -1900,8 +1902,8 @@ input[type="checkbox"][role="switch"]:focus-visible {
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   align-items: end;
-  gap: 3px;
-  height: 120px;
+  gap: 4px;
+  height: 180px;
   border-bottom: 1px solid var(--line);
 }
 .usage-column {

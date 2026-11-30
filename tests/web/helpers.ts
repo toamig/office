@@ -118,7 +118,7 @@ export interface WebApp {
   /** Sets or removes environment variables in the host (test only), as `app.evaluate` did in the main process. */
   setEnv(env: Record<string, string | null>): Promise<void>;
   /** Scripts the host's next native menu or folder dialog, and reads what the shell was asked to do. */
-  control(op: "menu" | "folder" | "calls", args?: unknown): Promise<unknown>;
+  control(op: "menu" | "folder" | "calls" | "seedUsage", args?: unknown): Promise<unknown>;
 }
 
 export interface Launched extends Omit<Prepared, "env"> {
