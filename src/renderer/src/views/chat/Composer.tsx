@@ -194,20 +194,6 @@ export function Composer({
         </div>
       )}
       <div className="composer-box">
-        <OverflowMenu
-          label="Prompt presets"
-          items={PRESETS.map((preset) => ({
-            label: preset.label,
-            onSelect: () => {
-              const next = preset.prompt + text;
-              setText(next);
-              requestAnimationFrame(() => {
-                area.current?.focus();
-                area.current?.setSelectionRange(next.length, next.length);
-              });
-            },
-          }))}
-        />
         <textarea
           ref={area}
           value={text}
@@ -279,6 +265,23 @@ export function Composer({
       </div>
       <div className="composer-bar">
         {controls}
+        <OverflowMenu
+          label="Prompt presets"
+          trigger="Presets"
+          size="sm"
+          testId="composer-presets"
+          items={PRESETS.map((preset) => ({
+            label: preset.label,
+            onSelect: () => {
+              const next = preset.prompt + text;
+              setText(next);
+              requestAnimationFrame(() => {
+                area.current?.focus();
+                area.current?.setSelectionRange(next.length, next.length);
+              });
+            },
+          }))}
+        />
         <span className="flex-1" />
         {working && (
           <button

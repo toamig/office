@@ -189,6 +189,15 @@ export function ChatView({ session, onChanged, headerActions, onOtherProvider }:
   }, [id]);
 
   useEffect(() => { if (pinned.current) reveal(); }, [conversation, reveal]);
+  // A card can grow after it appears (a question, a plan, an image loading): keep following while at the bottom.
+  const column = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = column.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => { if (pinned.current) reveal(); });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [reveal]);
 
   const act = async (work: () => Promise<unknown>) => {
     try {
@@ -271,7 +280,7 @@ export function ChatView({ session, onChanged, headerActions, onOtherProvider }:
         const el = event.currentTarget;
         pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
       }}>
-        <div className="chat-column">
+        <div className="chat-column" ref={column}>
           {recap && !working && <WhereItLeftOff recap={recap} />}
           {ready && items.length === 0 && <div className="chat-empty" data-testid="chat-empty">
             {plain ? "Ask a question or request an Office action." : "Ask the agent anything about this project."}
@@ -300,7 +309,7 @@ export function ChatView({ session, onChanged, headerActions, onOtherProvider }:
           </section>}
           <PermissionRequests compact runId={id} team={team.map((member) => member.id)} />
           {!session.incognito && <OfficeConfirmations sessionId={id} onReveal={reveal} />}
-          {working && !items.some((item) => item.kind === "assistant" && item.streaming && item.text) &&
+          {working && !items.some((item) => (item.kind === "assistant" && item.streaming && item.text) || (item.kind === "interaction" && item.pending)) &&
             <div className="working-dots" data-testid="chat-working" aria-label="Working"><span /><span /><span /></div>}
           {queue.map((message) => <QueuedMessage key={message.id} message={message} working={working}
             onEdit={(text) => act(() => office.invoke("chat.queueEdit", { id, messageId: message.id, text }))}

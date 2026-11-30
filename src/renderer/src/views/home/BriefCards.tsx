@@ -65,9 +65,8 @@ export function BriefCardView({ card }: { card: BriefCard }) {
   );
 }
 
-/** The brief at the top of Home: where you left off, a card for each project, and what needs you today. */
+/** The brief on Home: where you left off, with a card for each project. */
 export function BriefPanel() {
-  const { go } = useBriefActions();
   const brief = useQuery("brief.latest", undefined, ["brief.changed", "settings.changed"]);
   const [busy, setBusy] = useState(false);
   const [range, setRange] = useState<BriefRange | null>(null);
@@ -99,14 +98,7 @@ export function BriefPanel() {
       }
     >
       <div className="grid gap-3" data-testid="brief">
-        {view && view.needsYou.length > 0 && (
-          <div className="grid gap-0.5" data-testid="brief-needs-you">
-            <span className="ui-label">Needs you today</span>
-            <ul className="m-0 grid list-none gap-1 p-0">
-              {view.needsYou.map((item, at) => <li key={`${at}-${item.text}`}><LinkButton onClick={() => go(item.link)}>{item.text}</LinkButton></li>)}
-            </ul>
-          </div>
-        )}
+        {/* What needs the owner today is Home's Needs you card, just above: the brief does not repeat it. */}
         {view && view.date === null && (
           <EmptyState title="No brief yet">It says where you left off: what was done, where each project stands, and what to do next.</EmptyState>
         )}

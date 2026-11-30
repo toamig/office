@@ -25,14 +25,15 @@ describe("the window never scrolls", () => {
 });
 
 describe("the chat column", () => {
-  it("is 760 px, then 880 and 960 px in a wider chat pane (the pane, so a side panel narrows it)", () => {
-    expect(rule(".chat-scroll")).toMatch(/container:\s*chat\s*\/\s*inline-size/);
-    expect(rule(".chat-column")).toMatch(/max-width:\s*760px/);
-    expect(css).toMatch(/@container chat \(min-width: 1400px\)\s*\{\s*\.chat-column\s*\{\s*max-width:\s*880px/);
-    expect(css).toMatch(/@container chat \(min-width: 1900px\)\s*\{\s*\.chat-column\s*\{\s*max-width:\s*960px/);
+  it("is 820 px, then 960 and 1080 px in a wider chat pane (the whole pane, so the composer reads the same width)", () => {
+    expect(rule(".chat")).toMatch(/container:\s*chat\s*\/\s*inline-size/);
+    expect(rule(".chat-column")).toMatch(/max-width:\s*820px/);
+    expect(css).toMatch(/@container chat \(min-width: 1300px\)\s*\{\s*\.chat-column\s*\{\s*max-width:\s*960px/);
+    expect(css).toMatch(/@container chat \(min-width: 1800px\)\s*\{\s*\.chat-column\s*\{\s*max-width:\s*1080px/);
   });
-  it("lets code and cards break out to 1100 px", () => {
-    expect(rule(".chat-column")).toContain("1100px");
+  it("keeps code, tables and cards on the column's own edges, never breaking out", () => {
+    expect(css).toMatch(/\.chat-column pre,\s*\.chat-column table,\s*\.chat-column \.ui-ask-card\s*\{\s*width:\s*100%/);
+    expect(css).not.toContain("--chat-wide");
   });
   it("shows Edit and resend only on hover or focus", () => {
     expect(rule(".bubble .bubble-edit")).toMatch(/opacity:\s*0/);

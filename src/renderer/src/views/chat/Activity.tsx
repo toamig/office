@@ -32,12 +32,11 @@ export function LivePlan({ steps }: { steps: TurnActivity["plan"] }) {
   </details>;
 }
 
+/** What the agent is doing now, while a turn runs. A finished turn says how long it took in its own footer. */
 export function TurnStatus({ activity }: { activity: TurnActivity }) {
-  if (activity.startedAt === undefined && activity.durationMs === undefined) return null;
+  if (activity.startedAt === undefined) return null;
   return <div className="turn-footer truncate" data-testid="turn-status" title={activityLabel(activity)}>
-    {activity.startedAt === undefined
-      ? `Worked ${formatElapsed(activity.durationMs ?? 0)}`
-      : <>{activityLabel(activity)}, <Elapsed since={activity.startedAt} /></>}
+    {activityLabel(activity)}, <Elapsed since={activity.startedAt} />
   </div>;
 }
 

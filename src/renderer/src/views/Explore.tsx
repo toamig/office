@@ -15,6 +15,7 @@ import {
   IconButton,
   Input,
   Page,
+  SegmentedControl,
   SplitPane,
   Time,
   notifyError,
@@ -243,35 +244,22 @@ export function Explore() {
   return (
     <Page
       title="Chat"
-      subtitle="A conversation for ideas, questions and work. Work mode has your skills and connections; Read only reads your notes and the web and changes nothing."
       testId="explore"
       fill
       primary={
-        <span className="flex items-center gap-3">
-          <label
-            className="flex items-center gap-1"
-            title="Nothing is kept when you close it (Ctrl+Shift+N)"
-          >
-            <input
-              type="checkbox"
-              checked={incognito}
-              onChange={(e) => setIncognito(e.target.checked)}
-              data-testid="chat-incognito"
-            />{" "}
+        <span className="flex items-center gap-2">
+          <SegmentedControl<"work" | "read-only">
+            label="Chat mode"
+            value={work && !incognito ? "work" : "read-only"}
+            onChange={(next) => { if (!incognito) setWork(next === "work"); }}
+            options={[
+              { value: "work", label: "Work", testId: "chat-mode-work" },
+              { value: "read-only", label: "Read only", testId: "chat-mode-read-only" },
+            ]}
+          />
+          <label className="chat-toggle" title="Nothing is kept when you close it (Ctrl+Shift+N)">
+            <input type="checkbox" checked={incognito} onChange={(e) => setIncognito(e.target.checked)} data-testid="chat-incognito" />
             Incognito
-          </label>
-          <label className="flex items-center gap-1" title="Work has your skills, plugins and connections. Read only reads your notes and the web.">
-            Mode
-            <select
-              value={work && !incognito ? "work" : "read-only"}
-              disabled={incognito}
-              onChange={(e) => setWork(e.target.value === "work")}
-              aria-label="Chat mode"
-              data-testid="chat-mode"
-            >
-              <option value="work">Work</option>
-              <option value="read-only">Read only</option>
-            </select>
           </label>
           <Button
             variant="primary"

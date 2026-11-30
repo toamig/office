@@ -1,4 +1,4 @@
-import { Bot, ChevronRight, CircleHelp, ClipboardList, Lightbulb, TriangleAlert } from "lucide-react";
+import { Bot, ChevronRight, ClipboardList, Lightbulb, TriangleAlert } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { formatDuration, type ChatItem } from "@shared/chat";
 import { chatFailure } from "@shared/chat-failure";
@@ -56,9 +56,8 @@ export function ChatMessage({ item, tool, working, onRecover, onEdit, onRewind }
     case "plan":
       return <div className="tool-head static"><ClipboardList size={14} /><span className="tool-summary">Updated the plan</span></div>;
     case "interaction":
-      return <CardRow icon={item.interaction.kind === "plan" ? <ClipboardList size={14} /> : <CircleHelp size={14} />}>
-        <InteractionCard requestId={item.requestId} interaction={item.interaction} pending={item.pending} answer={item.answer} />
-      </CardRow>;
+      // A question or a plan is the agent talking to the owner: full width of the column, no icon gutter.
+      return <InteractionCard requestId={item.requestId} interaction={item.interaction} pending={item.pending} answer={item.answer} />;
     case "subagent":
       return (
         <div className="tool-card" data-testid="subagent-card">

@@ -21,7 +21,8 @@ export interface InspectorState {
 export function useInspector(view: ViewId): InspectorState {
   const settings = useQuery("settings.get", undefined, ["settings.changed"]);
   const available = INSPECTOR_VIEWS.includes(view);
-  const hidden = settings.data?.inspectorHidden[view] === true;
+  // Closed until the owner opens it: the content needs the width more than a second copy of its details does.
+  const hidden = settings.data?.inspectorHidden[view] !== false;
   return {
     available,
     open: available && !hidden,

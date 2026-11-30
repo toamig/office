@@ -203,7 +203,8 @@ function IdlePrompt({ session, onChanged }: { session: SessionRow; onChanged: ()
 
 function sessionTabTitle(session: SessionRow): string {
   const title = session.title ?? session.provider;
-  return session.activity ? `${title} · ${session.activity}` : title;
+  // The tab names the session; what it is doing shows in its header and in the list.
+  return title;
 }
 
 /** One session as a panel of the dock: a chat or a terminal, kept mounted so moving it never restarts it. */
@@ -399,29 +400,28 @@ export function Agents({ active: visible }: { active: boolean }) {
   return (
     <Page
       title="Sessions"
-      subtitle="Agent conversations working on your projects."
       testId="agents"
       fill
       primary={
-        <Button variant="primary" onClick={() => setStarting(true)} data-testid="start-agent-open">
-          <Play /> Start a session
-        </Button>
+        <span className="flex items-center gap-2">
+          <Dropdown
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            aria-label="Project filter"
+          >
+            <option value="">All projects</option>
+            {(projects.data ?? []).map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </Dropdown>
+          <Button variant="primary" onClick={() => setStarting(true)} data-testid="start-agent-open">
+            <Play /> Start a session
+          </Button>
+        </span>
       }
     >
-      <div className="flex flex-none items-center gap-2">
-        <Dropdown
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          aria-label="Project filter"
-        >
-          <option value="">All projects</option>
-          {(projects.data ?? []).map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </Dropdown>
-      </div>
       <SessionActionsContext.Provider value={{ wrapUp: setClosing }}>
         {sessions.error && <Banner tone="danger">{sessions.error}</Banner>}
         <SplitPane

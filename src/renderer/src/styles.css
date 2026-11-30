@@ -455,6 +455,9 @@ button,
   min-height: 0;
   flex-direction: column;
   background: var(--panel);
+  /* The chat pane, not the whole content area, sets the column width: a side panel narrows it, and the messages
+     and the composer below them read the same width. */
+  container: chat / inline-size;
 }
 .chat-header {
   display: flex;
@@ -508,38 +511,43 @@ button,
   min-height: 0;
   flex: 1;
   overflow-y: auto;
-  /* The chat pane, not the whole content area, sets the column and breakout widths: a side panel narrows it. */
-  container: chat / inline-size;
 }
+/*
+ * One column that everything in a chat shares: text, code, tables, cards, the owner's messages and the composer,
+ * all on the same two edges. It widens with the chat pane, and its text is a size up from the app's.
+ */
 .chat-column {
   width: 100%;
-  max-width: 760px;
+  max-width: 820px;
   margin: 0 auto;
-  padding: 0 18px;
+  padding: 0 24px;
   box-sizing: border-box;
-  /* Code, tables, diffs and cards break out of the column up to this width, centred on it. */
-  --chat-wide: max(100%, min(1100px, calc(100cqw - 36px)));
+  font-size: 15px;
 }
-@container chat (min-width: 1400px) {
-  .chat-column {
-    max-width: 880px;
-  }
-}
-@container chat (min-width: 1900px) {
+@container chat (min-width: 1300px) {
   .chat-column {
     max-width: 960px;
   }
 }
+@container chat (min-width: 1800px) {
+  .chat-column {
+    max-width: 1080px;
+  }
+}
 .chat-column pre,
 .chat-column table,
-.chat-column .ui-ask-card,
-.chat-column .ui-codeblock {
-  width: var(--chat-wide);
-  max-width: none;
-  margin-left: calc((100% - var(--chat-wide)) / 2);
+.chat-column .ui-ask-card {
+  width: 100%;
   box-sizing: border-box;
 }
+/* Edit and resend sits under the message, on hover, and never makes the bubble taller. */
+.bubble {
+  position: relative;
+}
 .bubble .bubble-edit {
+  position: absolute;
+  top: calc(100% + 2px);
+  right: 0;
   opacity: 0;
   transition: opacity var(--ease);
 }
@@ -619,8 +627,25 @@ button,
 .assistant .markdown > :first-child {
   margin-top: 0;
 }
-.assistant .markdown > :is(p, ul, ol, blockquote) {
-  max-width: var(--measure, 72ch);
+.chat-column .markdown table {
+  margin: 0.6em 0;
+  font-size: var(--text-sm);
+}
+.chat-column .markdown th {
+  text-align: left;
+  font-weight: 600;
+  background: var(--panel);
+}
+.chat-column .markdown th,
+.chat-column .markdown td {
+  padding: 6px 10px;
+}
+.chat-column .markdown pre {
+  margin: 0.6em 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md, 8px);
+  font-size: 13px;
 }
 .caret {
   display: inline-block;
@@ -1088,4 +1113,17 @@ button,
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+/* A small on or off choice beside the page's actions, such as Incognito. */
+.chat-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.chat-toggle:has(input:checked) {
+  color: var(--text);
 }

@@ -92,6 +92,9 @@ export function toolLabel(tool: { name: string; input: Record<string, unknown> }
     const verb = tool.name === "Write" ? (running ? "Writing" : "Wrote") : (running ? "Editing" : "Edited");
     return `${verb} ${detail || "a file"}`;
   }
+  // The agent's questions and plans wait on the owner: say that, never the tool's internal name.
+  if (tool.name === "AskUserQuestion") return running ? "Waiting for your answer" : "Asked you";
+  if (tool.name === "ExitPlanMode") return running ? "Waiting for you to approve the plan" : "Showed you a plan";
   const name = tool.name === "mcp_tool_call" && typeof tool.input["tool"] === "string" ? tool.input["tool"] : tool.name;
   return [name, detail].filter(Boolean).join(" ");
 }
