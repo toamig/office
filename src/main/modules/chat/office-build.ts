@@ -310,20 +310,27 @@ export class OfficeBuild {
 
 /** The owner's edits to a card, folded back into the call. Pipeline cards edit their stages one field at a time. */
 export function mergeEdits(call: OfficeCall, edits: Record<string, unknown>): Record<string, unknown> {
-  if (call.name !== "office_create_pipeline" && call.name !== "office_update_pipeline") return { ...call.input, ...edits };
-  const { stages: current, ...rest } = call.input as { stages?: StageInput[] } & Record<string, unknown>;
-  const stages = (current ?? []).map((stage) => ({ ...stage }));
+  const lists: Partial<Record<OfficeCall["name"], { list: string; prefix: string; fields: string }>> = {
+    office_create_pipeline: { list: "stages", prefix: "stage", fields: "name|role|gate|worktree|prompt" },
+    office_update_pipeline: { list: "stages", prefix: "stage", fields: "name|role|gate|worktree|prompt" },
+    office_start_sessions: { list: "sessions", prefix: "session", fields: "goal|firstMessage|profile|worktree|autonomy" },
+  };
+  const shape = lists[call.name];
+  if (!shape) return { ...call.input, ...edits };
+  const { [shape.list]: current, ...rest } = call.input as Record<string, unknown>;
+  const items = (Array.isArray(current) ? current as Array<Record<string, unknown>> : []).map((item) => ({ ...item }));
   const own: Record<string, unknown> = {};
+  const pattern = new RegExp(String.raw`^${shape.prefix}(\d+)_(${shape.fields})$`);
   for (const [key, value] of Object.entries(edits)) {
-    const match = /^stage(\d+)_(name|role|gate|worktree|prompt)$/.exec(key);
+    const match = pattern.exec(key);
     if (!match) { own[key] = value; continue; }
-    const stage = stages[Number(match[1]) - 1] as Record<string, unknown> | undefined;
-    if (!stage) throw new Error("That stage does not exist.");
-    stage[match[2]!] = value;
+    const item = items[Number(match[1]) - 1];
+    if (!item) throw new Error("That entry does not exist.");
+    if (value === null || value === "") delete item[match[2]!];
+    else item[match[2]!] = value;
   }
-  return { ...rest, ...own, ...(current ? { stages } : {}) };
+  return { ...rest, ...own, ...(Array.isArray(current) ? { [shape.list]: items } : {}) };
 }
-
 
 function fromStage(stage: Pipeline["stages"][number]): StageInput {
   return { name: stage.name ?? stage.id, role: stage.role, gate: stage.gate, worktree: stage.worktree, ...(stage.exclude.length ? { exclude: stage.exclude } : {}), prompt: stage.prompt };

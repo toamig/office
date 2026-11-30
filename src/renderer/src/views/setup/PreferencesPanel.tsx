@@ -161,6 +161,28 @@ export function PreferencesPanel({ part }: { part: "general" | "folders" | "noti
               </span>
             </div>
           )}
+          {s && (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <span>Let the assistant run at most</span>
+              <input
+                type="number"
+                min={1}
+                max={12}
+                className="w-20"
+                value={s.maxRunningSessions}
+                aria-label="Sessions the assistant may run at once"
+                data-testid="max-running-sessions"
+                onChange={(e) => {
+                  const count = Number(e.target.value);
+                  if (Number.isInteger(count) && count >= 1 && count <= 12) void set({ maxRunningSessions: count });
+                }}
+              />
+              <span>sessions at once.</span>
+              <span className="ui-helper w-full">
+                When a chat starts more, the extra ones wait for a free place.
+              </span>
+            </div>
+          )}
         </Card>
       )}
       {part === "general" && (

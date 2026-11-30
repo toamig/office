@@ -76,6 +76,7 @@ interface DbSession {
   kept_at: string | null;
   incognito: number;
   pinned: number;
+  started_by: string | null;
 }
 
 interface Runtime extends LiveState {
@@ -182,6 +183,7 @@ export class SessionService {
       idle: this.isIdle(r),
       incognito: r.incognito === 1,
       pinned: r.pinned === 1,
+      ...(r.started_by ? { startedBy: r.started_by } : {}),
     };
   }
 
@@ -275,6 +277,12 @@ export class SessionService {
 
   officeMcpForSession(row: SessionRow): ConversationMcp | undefined {
     return row.incognito || row.provider === "terminal" ? undefined : this.deps.officeMcp?.(row.id);
+  }
+
+  /** Records the chat that started a session through the Office tools. */
+  setStartedBy(id: string, chatId: string): void {
+    this.deps.db.prepare("UPDATE sessions SET started_by = ? WHERE id = ? AND incognito = 0").run(chatId, id);
+    this.emitStatus(id);
   }
 
   linkProject(id: string, projectId: string): void {

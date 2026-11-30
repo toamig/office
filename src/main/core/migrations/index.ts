@@ -20,6 +20,7 @@ import { migration019 } from "./019_workflow_late";
 import { migration020 } from "./020_usage";
 import { migration021 } from "./021_session_recaps";
 import { migration022 } from "./022_cloud_runs";
+import { migration023 } from "./023_session_started_by";
 
 export interface Migration {
   id: number;
@@ -51,4 +52,5 @@ export const migrations: Migration[] = [
   migration020,
   migration021,
   migration022,
+  migration023,
 ];

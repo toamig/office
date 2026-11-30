@@ -11,10 +11,13 @@ import { InteractionCard } from "./InteractionCard";
 export function PermissionRequests({
   compact = false,
   runId,
+  team = [],
 }: {
   compact?: boolean;
   /** Only the questions of this run or chat (an inline card in a conversation). */
   runId?: string;
+  /** The sessions this chat started: their questions show here too, as well as in their own tabs. */
+  team?: string[];
 }) {
   const requests = useQuery("permissions.list", undefined, ["permission.changed"]);
   const [reasons, setReasons] = useState<Record<string, string>>({});
@@ -30,7 +33,7 @@ export function PermissionRequests({
     }
     requests.reload();
   };
-  const list = (requests.data ?? []).filter((r) => !runId || (r.runId === runId && !r.interaction));
+  const list = (requests.data ?? []).filter((r) => !runId || (r.runId === runId && !r.interaction) || team.includes(r.runId));
   if (list.length === 0) return null;
   return (
     <div data-testid="permission-requests" className={compact ? "" : "mb-4"}>

@@ -55,6 +55,8 @@ export const MachineSettings = z.object({
   briefTime: z.string().optional(),
   /** Days a finished session may sit unused before Office asks whether it is still needed. */
   sessionIdleDays: z.number().int().min(1).default(2),
+  /** How many sessions the assistant may have running at once; a start over it waits. */
+  maxRunningSessions: z.number().int().min(1).max(12).default(4),
   /** Whether Sessions shows several sessions at once; off, it shows one at a time. */
   sessionsMulti: z.boolean().default(false),
   /** Start Office with Windows. Absent: on once a scheduled workflow is on. */

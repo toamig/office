@@ -115,6 +115,7 @@ export const officeTools = {
       status: z.enum(["starting", "working", "needs-you", "idle", "exited", "failed"]).optional(),
       since: z.string().trim().min(1).max(40).optional().describe("Only sessions active since this date or time (ISO)."),
       includeArchived: z.boolean().optional(),
+      team: z.boolean().optional().describe("Only the sessions this chat started."),
       limit: z.number().int().min(1).max(100).optional(),
     }),
   },
@@ -172,6 +173,31 @@ export const officeTools = {
   office_change_setting: {
     description: `Change one Office setting. Only these keys: ${Object.entries(CHANGEABLE_SETTINGS).map(([key, form]) => `${key} (${form})`).join("; ")}. Anything else is refused.`,
     input: z.strictObject({ key: z.string().trim().min(1).max(60), value: z.union([z.string().max(600), z.number(), z.boolean(), z.null()]) }),
+  },
+  office_start_sessions: {
+    description: "Start one or more work sessions in one call, each with a project, a goal, a first message, an optional profile (role), whether to work in its own worktree, and an autonomy. The owner approves the whole batch with one card. Sessions you start are linked to this chat: follow them with office_wait_for_sessions and office_get_session. At most the owner's limit run at once; the rest wait for a free place.",
+    input: z.strictObject({
+      sessions: z.array(z.strictObject({
+        ...project,
+        goal: z.string().trim().min(1).max(150),
+        firstMessage: text.optional().describe("What the session should do. Defaults to the goal."),
+        profile: id.optional().describe("A profile (role) ID from office_list_workflows."),
+        worktree: z.boolean().optional().describe("Work in a new git worktree of the project, so it cannot disturb the main folder."),
+        autonomy: AutonomyLevel.optional(),
+      })).min(1).max(8),
+    }),
+  },
+  office_send_to_session: {
+    description: "Queue a message into a session. For a session this chat started, at Act and ask on risk or Full auto, it is sent at once; otherwise the owner approves it first.",
+    input: z.strictObject({ id, text }),
+  },
+  office_wait_for_sessions: {
+    description: "Wait until the named sessions have ended their turn or asked the owner something, at most 30 minutes, and return each one's last answer, recap and state. Returns exactly the sessions named.",
+    input: z.strictObject({ ids: z.array(id).min(1).max(8), minutes: z.number().int().min(1).max(30).optional() }),
+  },
+  office_stop_session: {
+    description: "Stop one session. For a session this chat started, at Act and ask on risk or Full auto, it stops at once; otherwise the owner approves it first.",
+    input: z.strictObject({ id }),
   },
   office_open: {
     description: "Open an Office view, project, Board task, or project note.",

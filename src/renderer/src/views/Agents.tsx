@@ -49,6 +49,7 @@ function SessionList({
 }) {
   const projects = useQuery("projects.list");
   const recaps = useQuery("sessions.recaps", undefined, ["recorder.changed"]).data ?? {};
+  const chats = useQuery("explore.list", undefined, ["session.status"]).data ?? [];
   const name = (id: string | null): string =>
     projects.data?.find((p) => p.id === id)?.name ?? "No project";
   // Grouped by project, in the order each project's newest session appears, so what is live stays on top.
@@ -116,6 +117,7 @@ function SessionList({
                 <div className="ui-line-sub mt-1 flex flex-wrap gap-x-3">
                   <Time iso={s.updatedAt} />
                   {s.idle && <span data-testid="session-idle">Still needed?</span>}
+                  {s.startedBy && <span data-testid="session-started-by">Started by {chats.find((chat) => chat.id === s.startedBy)?.title ?? "an Office chat"}</span>}
                 </div>
                 {s.activity && <div className="ui-line-sub truncate" title={s.activity}>{s.activity}</div>}
                 {!s.activity && recaps[s.id] && <div className="ui-line-sub truncate" title={recaps[s.id]} data-testid="session-recap">{recaps[s.id]}</div>}

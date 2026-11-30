@@ -50,6 +50,8 @@ import { draftPipeline } from "./modules/tasks/pipeline-draft";
 import { DevServers, stopWithSession } from "./modules/chat/dev-servers";
 import { OfficeTools } from "./modules/chat/office-tools";
 import { OfficeBuild } from "./modules/chat/office-build";
+import { OfficeTeam } from "./modules/chat/office-team";
+import { createWorktree } from "./modules/git/worktrees";
 import { OfficeReads } from "./modules/chat/office-reads";
 import { git } from "./modules/git/run";
 import { collectProjectFacts } from "./modules/brief/brief-facts";
@@ -847,8 +849,30 @@ export async function createContext(
       if (patch.briefEnabled === false) void agents.brief.run().catch(() => undefined);
     },
   });
+  const team = new OfficeTeam({
+    bus,
+    workspace: () => store.state.workspace,
+    list: () => agents.sessions.list({ chats: true, includeArchived: true }),
+    start: (input) => agents.sessions.start(input),
+    link: (id, chatId) => agents.sessions.setStartedBy(id, chatId),
+    deliver: (id, text) => {
+      if (agents.sessions.find(id)?.mode === "chat") agents.chat.submit(id, text, []);
+      else agents.sessions.sendMessage(id, text);
+    },
+    stop: (id) => agents.sessions.stop(id),
+    limit: () => box.current.maxRunningSessions,
+    worktree: async (projectId, name) => {
+      const repo = folderOf(notes.projects)(projectId);
+      if (!repo) throw new Error("That project has no local folder.");
+      return (await createWorktree(repo, name)).path;
+    },
+    recapOf: (id) => agents.recorder.recapOf(id),
+    lastAnswer: (id) => lastAnswer(agents, id),
+    lookup: (caller, id) => reads.lookup(caller, id),
+    confirmedFullAuto: () => box.current.confirmedFullAuto,
+  });
   const officeTools = new OfficeTools({
-    reads, build, devServers, bus, store, settings: () => box.current, sessions: agents.sessions, explore: agents.explore,
+    reads, build, team, devServers, bus, store, settings: () => box.current, sessions: agents.sessions, explore: agents.explore,
     recorder: agents.recorder, ops: notes.ops, scheduler: orch.scheduler, editor: orch.editor, tasks: orch.tasks,
     workflowResults: orch.workflowResults,
   });

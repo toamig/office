@@ -57,6 +57,12 @@ export class OfficeReads {
     return !!session && !session.incognito && this.visible(caller, session.projectId);
   }
 
+  /** A session this chat may read, or undefined: never an incognito chat, never another project's private one. */
+  lookup(caller: SessionRow, id: string): SessionRow | undefined {
+    const found = this.deps.find(id);
+    return this.readable(caller, found) ? found : undefined;
+  }
+
   async answer(caller: SessionRow, call: ReadCall): Promise<Output> {
     switch (call.name) {
       case "office_list_sessions": return this.listSessions(caller, call.input);
@@ -77,6 +83,7 @@ export class OfficeReads {
       .filter((session) => this.readable(caller, session))
       .filter((session) => input.includeArchived || !session.archivedAt)
       .filter((session) => !input.projectId || session.projectId === input.projectId)
+      .filter((session) => !input.team || session.startedBy === caller.id)
       .filter((session) => !input.status || session.status === input.status)
       .filter((session) => !input.since || Date.parse(session.updatedAt) >= since)
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
@@ -92,7 +99,7 @@ export class OfficeReads {
           kind: session.provider === "terminal" ? "terminal" : session.role === "chat" || session.role === "explore" ? "chat" : "work",
           provider: session.provider, status: session.status, running: session.running,
           autonomy: session.autonomy ?? null, lastActivity: session.lastOutputAt ?? session.updatedAt,
-          archived: session.archivedAt !== null, recap: recap ? recapLine(recap) : null,
+          archived: session.archivedAt !== null, startedBy: session.startedBy ?? null, recap: recap ? recapLine(recap) : null,
         };
       }),
     };

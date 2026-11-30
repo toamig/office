@@ -634,6 +634,7 @@ function registerConfigHandlers(ctx: AppContext): void {
       requestRouterEnabled: s.requestRouterEnabled,
       requestRouterModel: s.requestRouterModel,
       sessionIdleDays: s.sessionIdleDays,
+      maxRunningSessions: s.maxRunningSessions,
       sessionsMulti: s.sessionsMulti,
       startWithWindows: startsWithWindows(s.startWithWindows, ctx.store.state.workspace),
       quietHours: s.quietHours ?? null,

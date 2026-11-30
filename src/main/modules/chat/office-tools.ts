@@ -16,9 +16,10 @@ import { privateNotes } from "../vault/scope";
 import { allProfiles } from "../../../shared/permissions";
 import { isBuildCall, mergeEdits, type OfficeBuild } from "./office-build";
 import type { OfficeReads } from "./office-reads";
+import { isTeamCall, type OfficeTeam } from "./office-team";
 import { fieldsPreview, isReadTool, officeCatalog, parseOfficeCall, toolFields, workflowPreview, type Mutation, type OfficeCall, type Output } from "./office-tool-plan";
 
-type Deps = Pick<AppContext, "bus" | "sessions" | "settings" | "store" | "scheduler" | "editor" | "explore" | "recorder" | "ops" | "tasks" | "workflowResults"> & { devServers: DevServers; reads: OfficeReads; build: OfficeBuild };
+type Deps = Pick<AppContext, "bus" | "sessions" | "settings" | "store" | "scheduler" | "editor" | "explore" | "recorder" | "ops" | "tasks" | "workflowResults"> & { devServers: DevServers; reads: OfficeReads; build: OfficeBuild; team: OfficeTeam };
 type Waiting = {
   sessionId: string;
   root: string;
@@ -54,11 +55,12 @@ export class OfficeTools {
       const call = asked.name === "office_create_pipeline" ? await this.deps.build.prepare(asked) : asked;
       if (call.name === "office_list_workflows") return this.catalog(session);
       if (isReadTool(call.name)) return await this.deps.reads.answer(session, call as Parameters<OfficeReads["answer"]>[1]);
+      if (call.name === "office_wait_for_sessions") return await this.deps.team.wait(session, call.input, signal);
       if (call.name === "office_open") return this.open(session, call.input);
       if (call.name === "office_preview_open") return this.previewOpen(session, call.input);
       if (call.name === "office_preview_start") return await this.previewStart(session, call, signal);
       const mutation = this.plan(session, call);
-      if (session.autonomy === "full-auto" && !mutation.public && !mutation.ask)
+      if (mutation.exempt || (session.autonomy === "full-auto" && !mutation.public && !mutation.ask))
         return await this.apply(id, this.deps.settings().workspaceRoot, call, mutation);
       return await this.confirm(id, call, mutation, signal);
     } catch (error) {
@@ -109,6 +111,11 @@ export class OfficeTools {
     }
     this.waiting.delete(id);
     this.deps.bus.emit("office.confirmation", { sessionId });
+    if (mutation.background) {
+      // Sessions that wait for a free place may take long: the owner's answer returns now, the chat gets the result later.
+      void this.apply(sessionId, waiting.root, waiting.call, mutation).then(waiting.finish, (error) => waiting.finish({ error: message(error) }));
+      return;
+    }
     try {
       waiting.finish(await this.apply(sessionId, waiting.root, waiting.call, mutation));
     } catch (error) {
@@ -271,6 +278,7 @@ export class OfficeTools {
   }
 
   private plan(session: SessionRow, call: OfficeCall): Mutation {
+    if (isTeamCall(call)) return this.deps.team.plan(session, call, (id) => this.project(session, id ?? session.projectId, true)!);
     if (isBuildCall(call)) return this.deps.build.plan(call, this.deps.settings().confirmedFullAuto);
     if (call.name === "office_create_workflow" || call.name === "office_update_workflow" || call.name === "office_run_workflow")
       return this.workflowPlan(session, call);

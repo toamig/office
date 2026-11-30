@@ -16,7 +16,7 @@ export type ReadCall = Extract<OfficeCall, { name: ReadToolName }>;
 export const isReadTool = (name: string): name is ReadToolName => (readTools as readonly string[]).includes(name);
 
 export function readOnlyTool(name: OfficeTool): boolean {
-  return name === "office_list_workflows" || name === "office_open" || name === "office_preview_open" || isReadTool(name);
+  return name === "office_list_workflows" || name === "office_open" || name === "office_preview_open" || name === "office_wait_for_sessions" || isReadTool(name);
 }
 
 export function parseOfficeCall(name: unknown, input: unknown): OfficeCall {
@@ -46,6 +46,10 @@ export type Mutation = {
   ask?: boolean;
   /** The exact change, shown under Details. */
   details?: string;
+  /** No card: only for the narrow cases of Assistant.md section 3 (the chat's own team). */
+  exempt?: boolean;
+  /** The work may take long (sessions waiting for a free place): the owner's answer returns at once. */
+  background?: boolean;
 };
 const labels: Record<string, string> = {
   name: "Name", projectId: "Project", prompt: "Prompt", schedule: "Schedule", model: "Model",

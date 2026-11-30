@@ -146,6 +146,7 @@ export function ChatView({ session, onChanged, headerActions }: {
   }, []);
   const { wrapUp } = useSessionActions();
   const recap = useQuery("sessions.recap", { id }, ["recorder.changed"]).data ?? null;
+  const team = (useQuery("sessions.list", {}, ["session.status", "session.activity"]).data ?? []).filter((member) => member.startedBy === id);
   const used = useQuery("usage.session", { sessionId: id }, ["usage.changed"]).data?.tokens ?? 0;
 
   const setMode = (mode: "hidden" | "side" | "full") => {
@@ -312,7 +313,14 @@ export function ChatView({ session, onChanged, headerActions }: {
                 else void resend(messageId, undefined, kind === "model");
               } : undefined} />;
           })}
-          <PermissionRequests compact runId={id} />
+          {team.length > 0 && <section className="ui-ask" aria-label="Sessions this chat started" data-testid="chat-team">
+            <h3 className="font-semibold">Team</h3>
+            {team.map((member) => <div key={member.id} className="flex flex-wrap items-center gap-2">
+              <span>{member.title ?? member.provider}</span><StatusChip status={member.status} />
+              {member.activity && <span className="ui-muted truncate">{member.activity}</span>}
+            </div>)}
+          </section>}
+          <PermissionRequests compact runId={id} team={team.map((member) => member.id)} />
           {!session.incognito && <OfficeConfirmations sessionId={id} onReveal={reveal} />}
           {working && !items.some((item) => item.kind === "assistant" && item.streaming && item.text) &&
             <div className="working-dots" data-testid="chat-working" aria-label="Working"><span /><span /><span /></div>}

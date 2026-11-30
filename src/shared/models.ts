@@ -742,6 +742,8 @@ export const SessionRow = z.object({
   incognito: z.boolean(),
   /** A chat that is not archived for being idle. */
   pinned: z.boolean(),
+  /** The chat that started this session through Office tools, when one did. */
+  startedBy: z.string().optional(),
 });
 export type SessionRow = z.infer<typeof SessionRow>;
 
@@ -1112,6 +1114,7 @@ export const AppSettings = z.object({
   requestRouterEnabled: z.boolean(),
   requestRouterModel: z.string(),
   sessionIdleDays: z.number(),
+  maxRunningSessions: z.number(),
   sessionsMulti: z.boolean(),
   startWithWindows: z.boolean(),
   quietHours: z.object({ from: z.string(), to: z.string() }).nullable(),
@@ -1148,6 +1151,7 @@ export const AppSettingsPatch = z.object({
   requestRouterEnabled: z.boolean().optional(),
   requestRouterModel: z.string().max(120).optional(),
   sessionIdleDays: z.number().int().min(1).max(60).optional(),
+  maxRunningSessions: z.number().int().min(1).max(12).optional(),
   sessionsMulti: z.boolean().optional(),
   startWithWindows: z.boolean().optional(),
   quietHours: z
