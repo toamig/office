@@ -3,7 +3,8 @@ import type { WorkflowResult } from "@shared/workflow";
 import { useQuery } from "../../lib/hooks";
 import { office } from "../../lib/ipc";
 import { useUi } from "../../stores/ui";
-import { Button, Card, Time, notifyError } from "../../ui";
+import { needsShowMore } from "@shared/home";
+import { Button, Card, LinkButton, Time, notifyError } from "../../ui";
 
 function Suggestion({ item, projects, reload, titled }: {
   item: WorkflowResult;
@@ -13,6 +14,8 @@ function Suggestion({ item, projects, reload, titled }: {
   reload: () => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [more, setMore] = useState(false);
+  const folds = needsShowMore(item.why);
   const navigate = useUi((state) => state.navigate);
   const act = async (action: "discuss" | "later" | "dismiss") => {
     setBusy(true);
@@ -33,10 +36,11 @@ function Suggestion({ item, projects, reload, titled }: {
   return (
     <article className="ui-line flex-col items-start gap-2" data-testid="workflow-suggestion">
       {titled && <h4 className="font-medium">{item.title}</h4>}
-      {item.why && <p className="text-selectable whitespace-pre-wrap break-words">{item.why}</p>}
-      {item.projectIds.length > 0 && <p className="ui-muted">{item.projectIds.map((id) => projects.get(id) ?? id).join(", ")}</p>}
-      {item.firstStep && <p><span className="ui-muted">First step </span>{item.firstStep}</p>}
-      {item.sources.length > 0 && <details className="max-w-full">
+      {item.why && <p className="text-selectable whitespace-pre-wrap break-words" data-clamped={folds && !more ? "true" : undefined}>{item.why}</p>}
+      {folds && <LinkButton onClick={() => setMore(!more)} aria-expanded={more}>{more ? "Show less" : "Show more"}</LinkButton>}
+      {(!folds || more) && item.projectIds.length > 0 && <p className="ui-muted">{item.projectIds.map((id) => projects.get(id) ?? id).join(", ")}</p>}
+      {(!folds || more) && item.firstStep && <p><span className="ui-muted">First step </span>{item.firstStep}</p>}
+      {(!folds || more) && item.sources.length > 0 && <details className="max-w-full">
         <summary className="ui-muted cursor-pointer">Sources ({item.sources.length})</summary>
         <ul className="list-disc pl-5">
           {item.sources.map((source, index) => <li key={index} className="text-selectable break-all">{source}</li>)}

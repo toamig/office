@@ -2,12 +2,16 @@ import { StatusChip } from "../../components/StatusChip";
 import { BackgroundRuns, useBackgroundRuns } from "../../components/BackgroundRuns";
 import { useQuery } from "../../lib/hooks";
 import { useUi } from "../../stores/ui";
+import { providerDot, providerLabel } from "@shared/catalogue";
+import { comingUp } from "@shared/home";
 import { Card, EmptyState, LinkButton, StatusBadge } from "../../ui";
 
 /** Running agents and the ones that need you, plus how many have finished since the owner looked. */
 export function LiveAgentsPanel() {
   const navigate = useUi((s) => s.navigate);
   const sessions = useQuery("sessions.list", {}, ["session.status", "session.activity"]);
+  const projects = useQuery("projects.list", undefined, ["workspace.changed"]);
+  const names = new Map((projects.data ?? []).map((project) => [project.id, project.name]));
   const runs = useBackgroundRuns();
   const all = sessions.data ?? [];
   const live = all.filter((s) => s.running);
@@ -16,7 +20,7 @@ export function LiveAgentsPanel() {
     (s) => !s.running && (s.status === "exited" || s.status === "failed"),
   );
   return (
-    <Card title="Live" testId="panel-live">
+    <Card title="Live now" testId="panel-live">
       {live.length === 0 && runs.length === 0 && finished.length === 0 && (
         <EmptyState title="Nothing running">Start a session from a project page.</EmptyState>
       )}
@@ -25,6 +29,11 @@ export function LiveAgentsPanel() {
           <StatusChip status={s.status} />
           <div className="ui-line-main">
             <LinkButton onClick={() => navigate("agents")}>{s.title ?? s.provider}</LinkButton>
+            <div className="ui-line-sub flex items-center gap-2">
+              <span className="picker-dot" style={{ background: providerDot(s.provider) }} aria-hidden="true" />
+              <span>{providerLabel(s.provider)}</span>
+              {s.projectId && names.get(s.projectId) && <span className="truncate">{names.get(s.projectId)}</span>}
+            </div>
             {s.activity && <div className="ui-line-sub truncate" title={s.activity}>{s.activity}</div>}
           </div>
         </div>
@@ -46,46 +55,24 @@ export function LiveAgentsPanel() {
   );
 }
 
-const sameDay = (iso: string | null, now: Date): boolean => {
-  if (!iso) return false;
-  const d = new Date(iso);
-  return (
-    d.getFullYear() === now.getFullYear() &&
-    d.getMonth() === now.getMonth() &&
-    d.getDate() === now.getDate()
-  );
-};
-
 const clock = (iso: string): string =>
   new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
-/** Workflows that ran or are due today. */
+/** Workflows, cloud runs and reminders for today, with their times. */
 export function TodayPanel() {
   const workflows = useQuery("workflows.list", undefined, ["run.done", "workspace.changed"]);
-  const now = new Date();
-  const mine = (workflows.data ?? []).filter((workflow) => workflow.enabled && workflow.valid);
-  const ranToday = mine.filter((a) => sameDay(a.lastFiredAt, now));
-  const dueToday = mine.filter((a) => sameDay(a.nextRun, now));
+  const cloud = useQuery("cloud.state", undefined, ["cloud.changed"]);
+  const waiting = useQuery("vault.waiting", undefined, ["vault.changed"]);
+  const items = comingUp(new Date(), workflows.data ?? [], cloud.data?.routines ?? [], waiting.data ?? []);
   return (
-    <Card title="Today" testId="panel-today">
-      {ranToday.length === 0 && dueToday.length === 0 && (
-        <EmptyState title="Nothing due today">No workflows are scheduled for today.</EmptyState>
-      )}
-      {ranToday.map((a) => (
-        <div key={`ran-${a.id}`} className="ui-line" data-testid="today-ran">
-          <StatusBadge status="done" label="Ran" />
+    <Card title="Coming up today" testId="panel-today">
+      {items.length === 0 && <EmptyState title="Nothing due today">No workflows, cloud runs or reminders are set for today.</EmptyState>}
+      {items.map((item) => (
+        <div key={item.key} className="ui-line" data-testid={item.state === "ran" ? "today-ran" : "today-due"}>
+          {item.state === "ran" ? <StatusBadge status="done" label="Ran" /> : <StatusBadge status="waiting" label={item.kind === "reminder" ? "Reminder" : "Due"} tone="neutral" />}
           <div className="ui-line-main">
-            {a.name}
-            <div className="ui-line-sub num">{clock(a.lastFiredAt as string)}</div>
-          </div>
-        </div>
-      ))}
-      {dueToday.map((a) => (
-        <div key={`due-${a.id}`} className="ui-line" data-testid="today-due">
-          <StatusBadge status="waiting" label="Due" tone="neutral" />
-          <div className="ui-line-main">
-            {a.name}
-            <div className="ui-line-sub num">{clock(a.nextRun as string)}</div>
+            {item.name}
+            <div className="ui-line-sub num">{item.at ? clock(item.at) : "Today"}{item.kind === "cloud" ? ", cloud" : ""}</div>
           </div>
         </div>
       ))}

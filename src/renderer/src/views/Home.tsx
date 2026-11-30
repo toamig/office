@@ -2,8 +2,9 @@ import { useState } from "react";
 import { useQuery } from "../lib/hooks";
 import { office } from "../lib/ipc";
 import { useUi } from "../stores/ui";
-import { Button, Card, EmptyState, LinkButton, Page, StatusBadge, notifyError } from "../ui";
+import { Button, Card, LinkButton, Page, StatusBadge, notifyError } from "../ui";
 import { describeValidate } from "@shared/health";
+import { healthSummary, homeDate } from "@shared/home";
 import { FixButton } from "../components/Fix";
 import { RepoItem } from "../components/HealthItems";
 import { PendingGroups } from "../components/PendingList";
@@ -21,15 +22,11 @@ function NeedsYouPanel() {
   const { items } = usePending();
   const navigate = useUi((s) => s.navigate);
   const rows = items.filter((i) => i.kind !== "permission");
+  // Nothing waiting means no card at all: an empty one would only say there is nothing to do.
+  if (items.length === 0) return null;
   return (
     <Card title="Needs you" testId="panel-waiting">
       <PermissionRequests compact />
-      {rows.length === 0 && items.length === 0 && (
-        <EmptyState title="Nothing needs you">
-          Approvals, agents that need you, conflicts, failed checks and review requests show here
-          until you have dealt with them.
-        </EmptyState>
-      )}
       <PendingGroups items={rows.slice(0, SHOWN)} />
       {rows.length > SHOWN && (
         <Button onClick={() => navigate("inbox")} data-testid="needs-you-more">
@@ -52,12 +49,12 @@ function HealthPanel() {
   const validate = health.data?.validate;
   const problems = validate?.problems ?? [];
   const warnings = health.data?.warnings ?? [];
-  const allGood =
-    outOfSync.length === 0 &&
-    hubAttention.length === 0 &&
-    validate?.ok !== false &&
-    problems.length === 0 &&
-    warnings.length === 0;
+  const providers = useQuery("providers.list");
+  const summary = healthSummary({
+    outOfSync: outOfSync.length, hubAttention: hubAttention.length, checksFail: validate?.ok === false, checkProblems: problems.length,
+    warnings: warnings.length, signedOut: (providers.data ?? []).filter((p) => p.installed && p.loggedIn === false).map((p) => p.label),
+  });
+  const allGood = summary.ok;
   const sync = async (id: string, name: string): Promise<void> => {
     setSyncing(id);
     try {
@@ -69,9 +66,15 @@ function HealthPanel() {
       setSyncing(null);
     }
   };
+  // Fine is one line; a problem makes it a card.
+  if (allGood) return (
+    <div className="home-health-line" data-testid="panel-health">
+      <StatusBadge status="in-sync" label={summary.line} />
+    </div>
+  );
   return (
     <Card title="Health" testId="panel-health">
-      {allGood && <StatusBadge status="in-sync" label="Everything is in sync" />}
+      {summary.problems.length > 0 && <p className="ui-muted m-0">{summary.problems.join(". ")}.</p>}
       {outOfSync.map((p) => (
         <div key={p.id} className="ui-line" data-testid="health-out-of-sync">
           <StatusBadge status="behind" label="Out of sync" />
@@ -117,20 +120,22 @@ function HealthPanel() {
   );
 }
 
-/** The morning screen: what waits on you, live agents, health. */
+/** The morning screen: ask, what needs you, where you left off; beside them what is live, coming up and health. */
 export function Home() {
   return (
-    <Page title="Home" subtitle="What needs you, what is running and what changed." testId="home">
-      <RequestComposer />
-      <div className="home-brief-grid">
-        <BriefPanel />
-        <WorthALook />
-      </div>
-      <div className="home-grid">
-        <NeedsYouPanel />
-        <LiveAgentsPanel />
-        <TodayPanel />
-        <HealthPanel />
+    <Page title="Home" subtitle={homeDate(new Date())} testId="home">
+      <div className="home-layout">
+        <div className="home-main">
+          <div data-slot="ask"><RequestComposer /></div>
+          <div data-slot="needs"><NeedsYouPanel /></div>
+          <div data-slot="left"><BriefPanel /></div>
+          <div data-slot="worth"><WorthALook /></div>
+        </div>
+        <aside className="home-rail" aria-label="Live, today and health">
+          <div data-slot="live"><LiveAgentsPanel /></div>
+          <div data-slot="today"><TodayPanel /></div>
+          <div data-slot="health"><HealthPanel /></div>
+        </aside>
       </div>
     </Page>
   );
