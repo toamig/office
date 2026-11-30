@@ -225,6 +225,47 @@ const limits = () => ({
     unifiedWindows: { five_hour: { utilization: 0.42, resetsAt: Math.floor(Date.now() / 1000) + 3 * 3600 }, seven_day: { utilization: 0.81, resetsAt: Math.floor(Date.now() / 1000) + 4 * 86400 } } },
 });
 
+/** Claude Code's model list in the shape the real program sends it in its initialize reply. */
+const FAKE_MODELS = [
+  { value: "default", resolvedModel: "claude-opus-5-5[1m]", displayName: "Default (recommended)", description: "Opus 5.5 with 1M context · Best for everyday, complex tasks", supportsEffort: true, supportedEffortLevels: ["low", "medium", "high", "xhigh", "max"] },
+  { value: "opus[1m]", resolvedModel: "claude-opus-5-5[1m]", displayName: "Opus (1M context)", description: "Opus 5.5 with 1M context · Best for everyday, complex tasks", supportsEffort: true, supportedEffortLevels: ["low", "medium", "high", "xhigh", "max"] },
+  { value: "claude-fable-5-1[1m]", resolvedModel: "claude-fable-5-1", displayName: "Fable", description: "Fable 5.1 · Most capable for your hardest and longest-running tasks", supportsEffort: true, supportedEffortLevels: ["low", "medium", "high", "xhigh", "max"] },
+  { value: "sonnet", resolvedModel: "claude-sonnet-5", displayName: "Sonnet", description: "Sonnet 5 · Efficient for routine tasks", supportsEffort: true, supportedEffortLevels: ["low", "medium", "high", "xhigh", "max"] },
+  { value: "haiku", resolvedModel: "claude-haiku-4-5-20251001", displayName: "Haiku", description: "Haiku 4.5 · Fastest for quick answers" },
+];
+
+const FAKE_QUESTIONS = { questions: [{
+  question: "Which layout should the Usage page lead with?", header: "Layout", multiSelect: false,
+  options: [
+    { label: "One summary bar", description: "Where usage went, split by what used it" },
+    { label: "A daily chart", description: "Thirty days of columns, stacked by group" },
+    { label: "A table", description: "Every session and workflow with its share" },
+  ],
+}] };
+
+const LONG_ANSWER = [
+  "Here is what I found in the chat view, with the change I suggest.",
+  "",
+  "The column is capped at a fixed width, so on a wide window most of the screen is empty. Reading text should stay near 72 characters a line, but code, tables and cards can use more.",
+  "",
+  "```ts",
+  ".chat-column {",
+  "  max-width: 760px; /* fixed, whatever the pane width */",
+  "  margin: 0 auto;",
+  "}",
+  "```",
+  "",
+  "| Width of the pane | Column | Code and tables |",
+  "|---|---|---|",
+  "| up to 1400 px | 760 px | 1100 px |",
+  "| 1400 to 1900 px | 880 px | 1100 px |",
+  "| above 1900 px | 960 px | 1100 px |",
+  "",
+  "1. Measure the pane, not the window.",
+  "2. Let wide blocks break out of the column.",
+  "3. Keep the composer as wide as the column.",
+].join("\n");
+
 // message, tool calls and results, and a result line. The text of the message picks what happens:
 //   THINK, READ <path>, EDIT, RUN <cmd>, TODO, NEEDS_PERMISSION: <cmd>, SLOW, anything else is echoed.
 async function chatLoop() {
@@ -234,7 +275,7 @@ async function chatLoop() {
     const { appendFileSync } = await import("node:fs");
     appendFileSync(log, `${JSON.stringify({ tool: "claude", args })}\n`);
   }
-  out({ type: "system", subtype: "init", session_id: sessionId, model: flag("--model") ?? "fake" });
+  out({ type: "system", subtype: "init", session_id: sessionId, model: flag("--model") ?? "claude-opus-5-5[1m]" });
   let turn = 0;
   const lines = createInterface({ input: process.stdin });
   const stream = (event) => out({ type: "stream_event", event, session_id: sessionId });
@@ -250,9 +291,24 @@ async function chatLoop() {
     const [content, isError] = await run();
     out({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: `toolu_${id}`, content, is_error: isError }] }, session_id: sessionId });
   };
+  // A question card the turn is waiting on: the hook request's id, and how to finish the turn once answered.
+  let asking = null;
   for await (const raw of lines) {
     if (!raw.trim()) continue;
     const msg = JSON.parse(raw);
+    if (msg.type === "control_request" && msg.request?.subtype === "initialize") {
+      // The real program answers with its commands and its model list (shape read from Claude Code 2.1.280).
+      out({ type: "control_response", response: { subtype: "success", request_id: msg.request_id, response: { commands: [], models: FAKE_MODELS } } });
+      continue;
+    }
+    if (msg.type === "control_response") {
+      if (asking && msg.response?.request_id === asking.requestId) {
+        const done = asking;
+        asking = null;
+        await done.finish(msg.response.response);
+      }
+      continue;
+    }
     const blocks = Array.isArray(msg.message?.content) ? msg.message.content : [{ type: "text", text: String(msg.message?.content ?? "") }];
     const text = blocks.filter((b) => b.type === "text").map((b) => b.text).join("\n");
     const images = blocks.filter((b) => b.type === "image").length;
@@ -277,6 +333,22 @@ async function chatLoop() {
       await tool(`${id}t`, "TodoWrite", { todos: [{ content: "Write the test", status: "completed" }, { content: "Run it", status: "in_progress" }, { content: "Ship", status: "pending" }] }, async () => ["Todos updated", false]);
     }
     let answer = `echo: ${text}${images ? ` (${images} image${images > 1 ? "s" : ""})` : ""}`;
+    if (/^LONG\b/.test(text)) answer = LONG_ANSWER;
+    const plan = /^PLAN\b/.test(text);
+    if (/^ASK\b/.test(text) || plan) {
+      // AskUserQuestion or ExitPlanMode through Office's PreToolUse hook; the turn ends when Office answers.
+      const requestId = `hook_${turn}`;
+      const toolName = plan ? "ExitPlanMode" : "AskUserQuestion";
+      const input = plan ? { plan: "1. Read the chat view.\n2. Widen the column.\n3. Check it at three widths." } : FAKE_QUESTIONS;
+      out({ type: "assistant", message: { id, role: "assistant", content: [{ type: "tool_use", id: `toolu_${id}q`, name: toolName, input }] }, session_id: sessionId });
+      out({ type: "control_request", request_id: requestId, request: { subtype: "hook_callback", callback_id: "office-chat-interaction", tool_use_id: `toolu_${id}q`, input: { tool_name: toolName, tool_use_id: `toolu_${id}q`, tool_input: input } } });
+      asking = { requestId, finish: async (reply) => {
+        const said = `Thanks, noted: ${JSON.stringify(reply ?? {}).slice(0, 200)}`;
+        await say(id, said);
+        out({ type: "result", subtype: "success", is_error: false, result: said, duration_ms: Date.now() - started, session_id: sessionId, ...usage() });
+      } };
+      continue;
+    }
     if (text === "OFFICE_WORKFLOW") {
       const name = "mcp__office__office_create_workflow";
       const input = { name: "Weekly review", prompt: "Summarize the week", schedule: "0 9 * * 6" };
@@ -308,7 +380,7 @@ if (flag("--input-format") === "stream-json") {
 }
 
 if (prompt !== null) {
-  out({ type: "system", subtype: "init", session_id: sessionId, model: flag("--model") ?? "fake" });
+  out({ type: "system", subtype: "init", session_id: sessionId, model: flag("--model") ?? "claude-opus-5-5[1m]" });
   try {
     const delay = Number(process.env["FAKE_DELAY_MS"] ?? 0);
     if (delay) await new Promise((r) => setTimeout(r, delay));

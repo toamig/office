@@ -15,6 +15,8 @@ const home = process.env["OFFICE_HOME"] ?? "";
 const config = join(home, ".codex", "config.toml");
 
 function configProblem() {
+  // The look loop wants a signed-in Codex; the fixture home's config is otherwise the old-CLI problem on purpose.
+  if (process.env["FAKE_CODEX_CONFIG_OK"] === "1") return null;
   if (!home || !existsSync(config)) return null;
   return /service_tier\s*=\s*"default"/.test(readFileSync(config, "utf8"))
     ? `Error loading configuration: ${config}:4:16: unknown variant \`default\`, expected \`fast\` or \`flex\``
@@ -35,6 +37,38 @@ if (args[0] === "login" && args[1] === "status") {
   }
   console.log("Logged in using ChatGPT");
   process.exit(0);
+}
+
+// `codex app-server`: the JSON-RPC calls Office makes for the model list, answered with the shape the real program
+// uses and the model names of Codex 0.171 (from the owner's screenshot, 2026-11-30).
+if (args[0] === "app-server") {
+  const effort = (levels) => levels.map((reasoningEffort) => ({ reasoningEffort, description: "" }));
+  const all = ["low", "medium", "high", "xhigh"];
+  const data = [
+    ["gpt-6.2-sol", "GPT-6.2-Sol", "Fast, go-to model for coding and everyday work.", true],
+    ["gpt-6.2-astra", "GPT-6.2-Astra", "Our most capable model for complex coding and professional work."],
+    ["gpt-6.1-terra", "GPT-6.1 Terra", "Efficient model that excels at visual understanding and computer use."],
+    ["gpt-6.1-sol", "GPT-6.1-Sol", "Previous generation model for coding and everyday work."],
+    ["gpt-6-astra", "GPT-6-Astra", "Previous generation model for complex coding and professional work."],
+    ["gpt-6-sol", "GPT-6-Sol", "Legacy model for coding and everyday work."],
+    ["gpt-6-luna", "GPT-6-Luna", "Fast and affordable model for easier tasks."],
+    ["gpt-5.6-sol", "GPT-5.6-Sol", "Legacy model for coding and everyday work."],
+    ["gpt-5.6-terra", "GPT-5.6-Terra", "Legacy balanced model for agentic coding."],
+    ["gpt-5.6-luna", "GPT-5.6-Luna", "Legacy fast model for simpler tasks."],
+  ].map(([model, displayName, description, isDefault]) => ({
+    id: model, model, displayName, description, isDefault: Boolean(isDefault), supportedReasoningEfforts: effort(all),
+  }));
+  const rl = createInterface({ input: process.stdin });
+  rl.on("line", (line) => {
+    let msg;
+    try { msg = JSON.parse(line); } catch { return; }
+    if (msg.id === undefined) return;
+    const result = msg.method === "model/list" ? { data, nextCursor: null }
+      : msg.method === "config/read" ? { config: { model: "gpt-6.2-sol" } }
+      : {};
+    out({ jsonrpc: "2.0", id: msg.id, result });
+  });
+  await new Promise(() => undefined);
 }
 
 const threadId = "019fakefake-0000-4000-8000-000000000042";
