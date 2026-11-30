@@ -19,6 +19,8 @@ export interface WorkflowOutputRun {
   id: string;
   text: string;
   items?: WorkflowItem[] | null;
+  /** When the run happened, if it was not just now (a cloud run read later). */
+  at?: string | null;
 }
 
 export interface SchedulerDeps {

@@ -5,8 +5,10 @@ import { office } from "../../lib/ipc";
 import { useUi } from "../../stores/ui";
 import { Button, Card, Time, notifyError } from "../../ui";
 
-function Suggestion({ item, projects, reload }: {
+function Suggestion({ item, projects, reload, titled }: {
   item: WorkflowResult;
+  /** False when the title only repeats the group's name above it. */
+  titled: boolean;
   projects: ReadonlyMap<string, string>;
   reload: () => void;
 }) {
@@ -30,7 +32,7 @@ function Suggestion({ item, projects, reload }: {
   };
   return (
     <article className="ui-line flex-col items-start gap-2" data-testid="workflow-suggestion">
-      <h4 className="font-medium">{item.title}</h4>
+      {titled && <h4 className="font-medium">{item.title}</h4>}
       {item.why && <p className="text-selectable whitespace-pre-wrap break-words">{item.why}</p>}
       {item.projectIds.length > 0 && <p className="ui-muted">{item.projectIds.map((id) => projects.get(id) ?? id).join(", ")}</p>}
       {item.firstStep && <p><span className="ui-muted">First step </span>{item.firstStep}</p>}
@@ -77,7 +79,7 @@ export function WorthALook() {
             <h3 className="font-medium">{items[0]?.workflowName}</h3>
             <span className="ui-muted"><Time iso={items[0]?.createdAt} /></span>
           </header>
-          {items.map((item) => <Suggestion key={item.id} item={item} projects={names} reload={reload} />)}
+          {items.map((item) => <Suggestion key={item.id} item={item} projects={names} reload={reload} titled={item.title !== item.workflowName} />)}
         </section>
       ))}
     </Card>

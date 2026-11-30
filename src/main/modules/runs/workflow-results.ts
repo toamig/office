@@ -80,7 +80,7 @@ export class WorkflowResults {
       this.deps.db.prepare(`INSERT INTO workflow_results
         (id, workspace, workflow_id, title, detail, project_id, output, created_at)
         VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)`)
-        .run(randomUUID(), root, workflow.id, workflow.name, text.slice(0, 3000), workflow.projectId, nowIso());
+        .run(randomUUID(), root, workflow.id, workflow.name, text.slice(0, 3000), workflow.projectId, run.at ?? nowIso());
     } else {
       this.storeItems(root, workflow, run);
     }
@@ -95,7 +95,7 @@ export class WorkflowResults {
       projectIds: workflow.projectId ? [workflow.projectId] : [],
       sources: [], firstStep: "",
     }];
-    const createdAt = nowIso();
+    const createdAt = run.at ?? nowIso();
     const cutoff = daysFrom(-14);
     const insert = this.deps.db.prepare(`INSERT INTO workflow_results
       (id, workspace, workflow_id, workflow_name, run_id, title, detail, project_id, project_ids,

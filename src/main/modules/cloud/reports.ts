@@ -151,7 +151,9 @@ export class CloudReports {
     const output = ok ? choice : "pending";
     // An earlier run says which day it was, since it arrives after later news.
     const when = earlier && run.firedAt ? ` (the run of ${run.firedAt.slice(0, 10)}, found late)` : "";
-    const header = `${routine.name} ${ok ? "finished" : "failed"}${took ? ` after ${took}` : ""}${when}.${url ? ` Open in Claude: ${url}` : ""}`;
+    // The card already shows the routine's name; a Brain note has no title of its own, so it keeps the name.
+    const subject = output === "note" ? routine.name : "The run";
+    const header = `${subject} ${ok ? "finished" : "failed"}${took ? ` after ${took}` : ""}${when}.${url ? ` Open in Claude: ${url}` : ""}`;
     const body = ok
       ? result ? quoteAsData(result) : "Its result could not be read."
       : quoteAsData(run.failure ?? "No reason was given.", "a cloud routine run");
@@ -167,7 +169,7 @@ export class CloudReports {
           id: slug(routine.id), name: routine.name.slice(0, 100), schedule: null, projectId: project?.id ?? null,
           read: "none", mayDo: "read", web: false, prompt: "A cloud routine run.", output, enabled: false,
         });
-        await this.deps.save(root, workflow, { id: sessionId, text: `${header}\n${body}` });
+        await this.deps.save(root, workflow, { id: sessionId, text: `${header}\n${body}`, at: run.finishedAt ?? run.firedAt });
       }
     } catch (error) {
       // Not delivered: forget the claim so the next refresh tries again.
