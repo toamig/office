@@ -14,12 +14,13 @@ import { slugify } from "../explore/files";
 import { readNote } from "../notes/notes";
 import { privateNotes } from "../vault/scope";
 import { allProfiles } from "../../../shared/permissions";
+import { isCloudCall, type OfficeCloud } from "./office-cloud";
 import { isBuildCall, mergeEdits, type OfficeBuild } from "./office-build";
 import type { OfficeReads } from "./office-reads";
 import { isTeamCall, type OfficeTeam } from "./office-team";
 import { fieldsPreview, isReadTool, officeCatalog, parseOfficeCall, toolFields, workflowPreview, type Mutation, type OfficeCall, type Output } from "./office-tool-plan";
 
-type Deps = Pick<AppContext, "bus" | "sessions" | "settings" | "store" | "scheduler" | "editor" | "explore" | "recorder" | "ops" | "tasks" | "workflowResults"> & { devServers: DevServers; reads: OfficeReads; build: OfficeBuild; team: OfficeTeam };
+type Deps = Pick<AppContext, "bus" | "sessions" | "settings" | "store" | "scheduler" | "editor" | "explore" | "recorder" | "ops" | "tasks" | "workflowResults"> & { devServers: DevServers; reads: OfficeReads; build: OfficeBuild; team: OfficeTeam; cloud: OfficeCloud };
 type Waiting = {
   sessionId: string;
   root: string;
@@ -278,6 +279,7 @@ export class OfficeTools {
   }
 
   private plan(session: SessionRow, call: OfficeCall): Mutation {
+    if (isCloudCall(call)) return this.deps.cloud.plan(session, call);
     if (isTeamCall(call)) return this.deps.team.plan(session, call, (id) => this.project(session, id ?? session.projectId, true)!);
     if (isBuildCall(call)) return this.deps.build.plan(call, this.deps.settings().confirmedFullAuto);
     if (call.name === "office_create_workflow" || call.name === "office_update_workflow" || call.name === "office_run_workflow")

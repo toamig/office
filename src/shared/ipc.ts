@@ -394,7 +394,13 @@ export const channels = {
   /** What a session did and where it left off, or null when it has no recap yet. */
   "sessions.recap": { req: z.object({ id: z.string() }), res: SessionRecap.nullable() },
   "explore.start": {
-    req: z.object({ providerId: z.string().optional(), incognito: z.boolean().optional() }),
+    req: z.object({
+      providerId: z.string().optional(),
+      incognito: z.boolean().optional(),
+      /** Work (the default) runs like a work session; Read only reads the brain and the web. Incognito is always Read only. */
+      mode: z.enum(["work", "read-only"]).optional(),
+      autonomy: AutonomyLevel.optional(),
+    }),
     res: SessionRow,
   },
   /** Ends a chat: an incognito one is erased, a saved one is archived. */

@@ -38,6 +38,8 @@ export function Explore() {
   /** Incognito chats that are open: they are not in the list, so only this view knows them. */
   const [secret, setSecret] = useState<SessionRow[]>([]);
   const [incognito, setIncognito] = useState(false);
+  /** Work runs the chat like a work session; Read only reads the notes and the web. Incognito is always Read only. */
+  const [work, setWork] = useState(true);
   const [wizard, setWizard] = useState(false);
   const [renaming, setRenaming] = useState<SessionRow | null>(null);
   const [name, setName] = useState("");
@@ -63,6 +65,7 @@ export function Explore() {
       const session = await office.invoke("explore.start", {
         providerId: providerId(),
         incognito: secretly,
+        mode: work && !secretly ? "work" : "read-only",
       });
       if (secretly) setSecret((now) => [session, ...now]);
       else sessions.reload();
@@ -217,7 +220,7 @@ export function Explore() {
   return (
     <Page
       title="Chat"
-      subtitle="A conversation for ideas and questions. It can read your notes and the web, and changes nothing."
+      subtitle="A conversation for ideas, questions and work. Work mode has your skills and connections; Read only reads your notes and the web and changes nothing."
       testId="explore"
       fill
       primary={
@@ -233,6 +236,19 @@ export function Explore() {
               data-testid="chat-incognito"
             />{" "}
             Incognito
+          </label>
+          <label className="flex items-center gap-1" title="Work has your skills, plugins and connections. Read only reads your notes and the web.">
+            Mode
+            <select
+              value={work && !incognito ? "work" : "read-only"}
+              disabled={incognito}
+              onChange={(e) => setWork(e.target.value === "work")}
+              aria-label="Chat mode"
+              data-testid="chat-mode"
+            >
+              <option value="work">Work</option>
+              <option value="read-only">Read only</option>
+            </select>
           </label>
           <Button
             variant="primary"

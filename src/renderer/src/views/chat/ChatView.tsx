@@ -346,7 +346,7 @@ export function ChatView({ session, onChanged, headerActions }: {
             <ChatChoices state={state} working={working} onChange={(options) => {
               void act(() => office.invoke("chat.setOptions", { id, options }));
             }} />
-            {!plain && session.autonomy && <AutonomyPicker value={session.autonomy} disabled={working}
+            {session.autonomy && <AutonomyPicker value={session.autonomy} disabled={working}
               onChange={(level) => office.invoke("sessions.setAutonomy", { id, level }).then(onChanged)} />}
             {!plain && <OverflowMenu label="More about this session" testId="chat-more" items={[{
               label: "Open in terminal", testId: "open-in-terminal",

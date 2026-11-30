@@ -4,7 +4,7 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
-import type { SessionRow, SpawnInput, SpawnReport, SpawnStep } from "../../../shared/models";
+import type { SessionRow, SpawnInput, SpawnReport, SpawnStep, StartSession } from "../../../shared/models";
 import type { Bus } from "../../core/bus";
 import { IpcFailure } from "../../core/ipc";
 import { NEW_CHAT } from "../chat/service";
@@ -31,8 +31,18 @@ export interface ExploreDeps {
 export class ExploreService {
   constructor(private readonly deps: ExploreDeps) {}
 
-  /** A chat session in its own folder, with the brain added for reading. */
-  start(providerId = "claude-code", incognito = false, projectId?: string): SessionRow {
+  /**
+   * A chat session in its own folder, with the brain added. Work mode runs it like a work session (the owner's skills,
+   * plugins and connections, at the owner's default autonomy or the one picked); Read only reads the brain and the web.
+   * An incognito chat is always Read only. Work mode is never started with Full auto unless `autonomy` says so.
+   */
+  start(
+    providerId = "claude-code",
+    incognito = false,
+    projectId?: string,
+    options: { mode?: "work" | "read-only"; autonomy?: StartSession["autonomy"] } = {},
+  ): SessionRow {
+    const work = !incognito && options.mode === "work";
     const id = randomUUID();
     const dir = incognito
       ? mkdtempSync(join(tmpdir(), "office-chat-"))
@@ -46,11 +56,12 @@ export class ExploreService {
         title: incognito ? "Incognito chat" : NEW_CHAT,
         mode: "chat",
         ...(projectId && !incognito ? { projectId } : {}),
+        ...(work && options.autonomy ? { autonomy: options.autonomy } : {}),
       },
       {
         ...(root ? { addDirs: [root] } : {}),
         roleLabel: CHAT_LABEL,
-        restricted: true,
+        restricted: !work,
         incognito,
       },
     );

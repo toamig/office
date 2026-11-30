@@ -50,6 +50,7 @@ import { draftPipeline } from "./modules/tasks/pipeline-draft";
 import { DevServers, stopWithSession } from "./modules/chat/dev-servers";
 import { OfficeTools } from "./modules/chat/office-tools";
 import { OfficeBuild } from "./modules/chat/office-build";
+import { OfficeCloud } from "./modules/chat/office-cloud";
 import { OfficeTeam } from "./modules/chat/office-team";
 import { createWorktree } from "./modules/git/worktrees";
 import { OfficeReads } from "./modules/chat/office-reads";
@@ -871,8 +872,14 @@ export async function createContext(
     lookup: (caller, id) => reads.lookup(caller, id),
     confirmedFullAuto: () => box.current.confirmedFullAuto,
   });
+  const cloudTools = new OfficeCloud({
+    state: () => orch.cloud.state(),
+    runNow: (id, confirmed) => orch.cloud.runNow(id, confirmed),
+    setEnabled: (id, enabled, confirmed) => orch.cloud.setEnabled(id, enabled, confirmed),
+    hidden: (caller) => reads.hiddenProjectNames(caller),
+  });
   const officeTools = new OfficeTools({
-    reads, build, team, devServers, bus, store, settings: () => box.current, sessions: agents.sessions, explore: agents.explore,
+    reads, build, team, cloud: cloudTools, devServers, bus, store, settings: () => box.current, sessions: agents.sessions, explore: agents.explore,
     recorder: agents.recorder, ops: notes.ops, scheduler: orch.scheduler, editor: orch.editor, tasks: orch.tasks,
     workflowResults: orch.workflowResults,
   });

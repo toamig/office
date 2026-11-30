@@ -153,7 +153,8 @@ export class SessionService {
   private row(r: DbSession): SessionRow {
     const role = this.findRole(r.role, r.project_id);
     const level =
-      !SESSION_LABELS.has(r.role ?? "") && r.provider !== "terminal" &&
+      // A Chat in Work mode keeps the autonomy it started with; a Read only Chat has none.
+      (!SESSION_LABELS.has(r.role ?? "") || r.autonomy !== null) && r.provider !== "terminal" &&
       (r.autonomy || r.mode === "chat" || r.conversation_started)
         ? this.effectiveLevel(r.autonomy ?? roleAutonomy(role))
         : undefined;

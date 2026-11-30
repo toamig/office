@@ -57,6 +57,11 @@ export class OfficeReads {
     return !!session && !session.incognito && this.visible(caller, session.projectId);
   }
 
+  /** Names of the projects whose notes are private to another project: their routines stay out of this chat. */
+  hiddenProjectNames(caller: SessionRow): Set<string> {
+    return new Set((this.deps.workspace()?.projects ?? []).filter((project) => !this.visible(caller, project.id)).map((project) => project.name));
+  }
+
   /** A session this chat may read, or undefined: never an incognito chat, never another project's private one. */
   lookup(caller: SessionRow, id: string): SessionRow | undefined {
     const found = this.deps.find(id);
@@ -185,7 +190,7 @@ export class OfficeReads {
 
   private cloud(caller: SessionRow): Output {
     const state = this.deps.cloud();
-    const hidden = new Set((this.deps.workspace()?.projects ?? []).filter((project) => !this.visible(caller, project.id)).map((project) => project.name));
+    const hidden = this.hiddenProjectNames(caller);
     return {
       status: state.status, message: state.message, refreshedAt: state.refreshedAt,
       routines: state.routines.filter((routine) => !routine.projectName || !hidden.has(routine.projectName)).map((routine) => ({

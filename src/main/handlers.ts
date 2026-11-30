@@ -383,7 +383,7 @@ function registerBrainHandlers(ctx: AppContext): void {
   ctx.ipc.handle("sessions.recaps", () => ctx.recorder.recapLines());
   ctx.ipc.handle("sessions.recap", (req) => ctx.recorder.recapOf(req.id));
   ctx.ipc.handle("explore.start", (req) =>
-    ctx.explore.start(req.providerId, req.incognito === true),
+    ctx.explore.start(req.providerId, req.incognito === true, undefined, { mode: req.mode ?? "work", ...(req.autonomy ? { autonomy: req.autonomy } : {}) }),
   );
   ctx.ipc.handle("explore.close", (req) => ctx.explore.close(req.id));
   ctx.ipc.handle("explore.keep", (req) => ctx.explore.keep(req.id));
