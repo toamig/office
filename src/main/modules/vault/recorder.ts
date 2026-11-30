@@ -6,14 +6,14 @@ import type { Workspace } from "../../../shared/types";
 import type { Db } from "../../core/db";
 import { nowIso } from "../../core/util";
 import { Cursor, readRecording } from "./recording-input";
-import { appendDecision, DecisionDetails, type Entry, type RecordTarget, parsePlan, recordTarget, recordingPrompt } from "./recording-plan";
+import { appendDecision, checkAdr, DecisionDetails, type Entry, localDayOf, type RecordTarget, parsePlan, recordTarget, recordingPrompt } from "./recording-plan";
 import { readRulePack, ruleBody } from "./rule-pack";
 import { appendToSection, formatWaitingLine } from "./openitems";
 import { replaceSection, sectionLines } from "./sections";
 import { quoteAsData } from "../../../shared/cloud";
 import { recentCloudRuns } from "../cloud/reports";
 import { recapLine, type Recap, type SessionRecap } from "../../../shared/recap";
-import { notesPath } from "./scope";
+import { notesPath, readText } from "./scope";
 import type { VaultWriter } from "./writer";
 
 interface RecorderDeps {
@@ -107,12 +107,12 @@ export class Recorder {
     if (!recordTarget(ws, root, session.projectId, "journal")) return empty();
     const prev = db.prepare("SELECT cursor FROM recorder_cursors WHERE session_id = ?").get(session.id) as { cursor: string } | undefined;
     const cursor = Cursor.parse(prev ? JSON.parse(prev.cursor) : {});
-    const delta = readRecording(chatsDir, terminalsDir, session.id, cursor);
+    const delta = readRecording(chatsDir, terminalsDir, session.id, cursor, root);
     if (!delta.text.trim()) return empty();
     const learning = this.deps.settings().learning;
     const pack = readRulePack(root);
     const result = await this.deps.complete(session, recordingPrompt(delta.text + this.cloudContext(session, general), general, learning,
-      pack ? ruleBody(root, pack.placement) : "", !!pack, this.recapOf(session.id)));
+      pack ? ruleBody(root, pack.placement) : "", !!pack, this.recapOf(session.id), delta.filed));
     if (result === null) return { ...empty(), stopped: true };
     if (this.deps.root() !== root || !this.deps.settings().enabled) return empty();
     const plan = parsePlan(result);
@@ -123,9 +123,25 @@ export class Recorder {
     const entries = plan.entries.flatMap((entry) => {
       if ((entry.destination === "lesson" || entry.destination === "profile") && !learning) return [];
       const target = this.target(root, session.projectId, entry.destination);
-      return target ? [{ entry, target }] : [];
+      if (!target) return [];
+      if (entry.destination === "decision" && pack && !general) {
+        // A session that filed its own ADR must not get a second one in other words.
+        const verdict = this.adrVerdict(root, target, entry, session);
+        if (verdict === "duplicate") return [];
+        if (verdict === "unsure") return [{ entry: { ...entry, certainty: "ask" as const }, target }];
+      }
+      return [{ entry, target }];
     });
     return await this.fileEntries(session, root, delta.cursor, entries);
+  }
+
+  /** Whether the project's Decisions note already gained this decision while the session ran. */
+  private adrVerdict(root: string, target: RecordTarget, entry: Entry, session: SessionRow): ReturnType<typeof checkAdr> {
+    const path = notesPath(root, target.path);
+    if (!path) return "new";
+    const today = this.deps.writer.today();
+    const from = session.createdAt ? localDayOf(session.createdAt) : today;
+    return checkAdr(readText(path), { title: entry.decision?.title ?? entry.text, text: entry.text }, { from, to: today });
   }
 
   /** The cloud routine runs of the session's project in the last three days, quoted as data, for the project's state. */

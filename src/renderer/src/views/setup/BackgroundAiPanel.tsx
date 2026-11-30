@@ -5,8 +5,10 @@ import { useQuery } from "../../lib/hooks";
 import { useCatalogue } from "../../lib/catalogue";
 import { Card, Group, Input, ModelPicker, notifyError } from "../../ui";
 
-function Job({ label, enabled, toggle, children, disabled }: {
+function Job({ label, enabled, toggle, children, disabled, note }: {
   label: string; enabled: boolean; toggle: (on: boolean) => void; children?: ReactNode; disabled?: boolean;
+  /** One line saying what the job does. */
+  note?: string;
 }) {
   return (
     <div className="ui-line flex-wrap">
@@ -15,6 +17,7 @@ function Job({ label, enabled, toggle, children, disabled }: {
         {label}
       </label>
       {children}
+      {note && <p className="ui-line-sub m-0 basis-full" data-testid="job-note">{note}</p>}
     </div>
   );
 }
@@ -57,7 +60,8 @@ export function BackgroundAiPanel() {
             <Input type="time" hideLabel label="Morning brief time" value={s.briefTime}
               onChange={(event) => { if (event.target.value) void set({ briefTime: event.target.value }); }} />
           </Job>
-          <Job label="Recorder" enabled={s.recorderEnabled} toggle={(recorderEnabled) => void set({ recorderEnabled })}>
+          <Job label="Recorder" enabled={s.recorderEnabled} toggle={(recorderEnabled) => void set({ recorderEnabled })}
+            note="Files what your sessions did not: recaps, where each project stands, and decisions or open items left out.">
             <JobModel job="Recorder" provider={s.recorderProvider} model={s.recorderModel}
               save={(recorderProvider, recorderModel) => void set({ recorderProvider, recorderModel })} />
             <Input type="number" className="w-20" min={1} max={120} key={s.recorderIdleMinutes} defaultValue={s.recorderIdleMinutes}
