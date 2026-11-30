@@ -50,10 +50,13 @@ export function staticCheapest(providerId: string): string {
   return STATIC_CHEAPEST[providerId] ?? "haiku";
 }
 
-/** A provider's own cheapest model out of its list: Claude's Haiku, Codex's mini model, else the first one. */
+/** A provider's own cheapest model out of its list: Claude's Haiku or Codex's mini model. */
 export function cheapestModelId(providerId: string, models: ReadonlyArray<{ id: string; label?: string }>): string | undefined {
   const family = providerId === "codex" ? /mini/i : /haiku/i;
-  return (models.find((model) => family.test(model.id)) ?? models.find((model) => family.test(model.label ?? "")) ?? models[0])?.id;
+  return (models.find((model) => family.test(model.id)) ?? models.find((model) => family.test(model.label ?? ""))
+    // Claude's "haiku" alias always works, so a list without Haiku falls back to it, never to the first (often Opus);
+    // a Codex list without a mini model keeps its first model, since a made-up mini name would fail the run.
+    ?? (providerId === "codex" ? models[0] : undefined))?.id;
 }
 
 /** The fixed colour slot of a provider's dot: Claude Code is orange (series 2) and Codex blue (series 1). */

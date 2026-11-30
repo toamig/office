@@ -107,6 +107,8 @@ describe("the catalogue is built from the replies of the programs", () => {
     expect(cheapestModelId("codex", [{ id: "gpt-5.4" }, { id: "gpt-5.4-mini" }])).toBe("gpt-5.4-mini");
     expect(cheapestModelId("codex", [{ id: "gpt-6" }, { id: "gpt-6-pro" }])).toBe("gpt-6");
     expect(cheapestModelId("claude-code", [])).toBeUndefined();
+    // No Haiku in Claude's list: never the first model (often Opus); callers use the "haiku" alias instead.
+    expect(cheapestModelId("claude-code", [{ id: "claude-opus-5-5" }, { id: "claude-sonnet-5-5" }])).toBeUndefined();
     expect([staticCheapest("claude-code"), staticCheapest("codex")]).toEqual(["haiku", "gpt-5.4-mini"]);
     expect(modelNote("claude-code", { id: "x", label: "x", efforts: [] })).toBe("");
   });

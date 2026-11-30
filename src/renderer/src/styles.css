@@ -508,6 +508,8 @@ button,
   min-height: 0;
   flex: 1;
   overflow-y: auto;
+  /* The chat pane, not the whole content area, sets the column and breakout widths: a side panel narrows it. */
+  container: chat / inline-size;
 }
 .chat-column {
   width: 100%;
@@ -518,12 +520,12 @@ button,
   /* Code, tables, diffs and cards break out of the column up to this width, centred on it. */
   --chat-wide: max(100%, min(1100px, calc(100cqw - 36px)));
 }
-@container main (min-width: 1400px) {
+@container chat (min-width: 1400px) {
   .chat-column {
     max-width: 880px;
   }
 }
-@container main (min-width: 1900px) {
+@container chat (min-width: 1900px) {
   .chat-column {
     max-width: 960px;
   }
