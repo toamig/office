@@ -66,9 +66,8 @@ function WhereItWent({ shares }: { shares: GroupShare[] }) {
           </div>
         ))}
       </div>
-      <p className="ui-muted m-0 pt-2">
-        Shares count weighted tokens: input 1, cache write 1.25, cache read 0.1, output 5. For Codex, its cached input is taken out of its input first.
-        Cost is what the program reported; your plans are subscriptions, so it is not a bill.
+      <p className="ui-muted m-0 pt-2" title="Weights: input 1, cache write 1.25, cache read 0.1, output 5. Codex's cached input is taken out of its input first. Cost is what the program reported; your plans are subscriptions, so it is not a bill.">
+        Shares weigh tokens by price: cache reads count a tenth, output five times.
       </p>
     </ChartCard>
   );

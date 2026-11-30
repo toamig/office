@@ -18,10 +18,9 @@ export function PlanBlockView({ block }: { block: PlanBlock }) {
         <span className="picker-dot" style={{ background: providerDot(block.id) }} aria-hidden="true" />
         {block.label}
       </h3>
-      {block.windows.length === 0 && <>
-        <p className="ui-muted m-0">{block.empty}</p>
-        <p className="m-0 tabular-nums">Today {formatTokens(Math.round(block.today.weighted))} (weighted)</p>
-      </>}
+      {block.windows.length === 0 && <p className="ui-muted m-0 tabular-nums">
+        {block.empty}. Used today: {formatTokens(Math.round(block.today.weighted))}, weighted.
+      </p>}
       {block.windows.map((window) => (
         <div key={window.key} className="grid gap-1">
           <div className="flex justify-between gap-2">

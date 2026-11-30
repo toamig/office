@@ -696,7 +696,11 @@ export const ChatOptions = z.object({
 });
 export type ChatOptions = z.infer<typeof ChatOptions>;
 
-export const ChatModel = z.object({ id: z.string(), label: z.string(), efforts: z.array(z.string()), description: z.string().optional() });
+export const ChatModel = z.object({
+  id: z.string(), label: z.string(), efforts: z.array(z.string()), description: z.string().optional(),
+  /** The full model id an alias points to now ("opus[1m]" to "claude-opus-5-5[1m]"). */
+  resolved: z.string().optional(),
+});
 export type ChatModel = z.infer<typeof ChatModel>;
 
 export const ChatState = z.object({

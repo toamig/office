@@ -6,6 +6,10 @@ export const CatalogueModel = z.object({
   label: z.string(),
   note: z.string(),
   efforts: z.array(z.string()),
+  /** The provider calls it legacy or previous generation: offered under More models. */
+  older: z.boolean().optional(),
+  /** The full model id an alias points to now, to recognise the program's default among the aliases. */
+  resolved: z.string().optional(),
 });
 export type CatalogueModel = z.infer<typeof CatalogueModel>;
 
@@ -89,6 +93,10 @@ export interface PickerRow {
   reason?: string;
   /** Choosing this row opens a new chat on this model (a locked chat only). */
   newChat?: boolean;
+  /** The provider calls it legacy or previous generation: it sits under More models. */
+  older?: boolean;
+  /** The number key (1 to 9) that picks it, for the current models only. */
+  key?: string;
 }
 
 export interface PickerGroup {
@@ -134,8 +142,8 @@ export function pickerGroups(
     const lockedOut = Boolean(options.lockedTo && options.lockedTo !== entry.id);
     const models = ready ? entry.models.filter((model) =>
       !query || `${model.label} ${model.id} ${model.note}`.toLowerCase().includes(query)).map((model): PickerRow => ({
-      id: model.id, label: model.label, note: model.note,
-      selected: selection.provider === entry.id && selection.model === model.id,
+      id: model.id, label: model.label, note: model.note, ...(model.older ? { older: true } : {}),
+      selected: selection.provider === entry.id && (selection.model ? selection.model === model.id : isDefault(entry, model)),
       disabled: lockedOut,
       ...(lockedOut ? { reason: `Start a new chat to use ${entry.label}`, newChat: options.canStartNew === true } : {}),
     })) : [];
@@ -149,11 +157,17 @@ export function pickerGroups(
   }).filter((group) => !query || group.models.length > 0 || group.state !== "ready");
 }
 
+/** Whether a model is the one the program uses when none is chosen (its id, or the full id an alias points to). */
+function isDefault(entry: ProviderCatalogue, model: CatalogueModel): boolean {
+  return Boolean(entry.defaultModel && (model.id === entry.defaultModel || model.resolved === entry.defaultModel));
+}
+
 /** The model the selection means: the chosen one, else the provider's default, else nothing. */
 export function selectedModel(catalogue: readonly ProviderCatalogue[], selection: PickerSelection): CatalogueModel | undefined {
   const entry = catalogue.find((item) => item.id === selection.provider);
-  const id = selection.model || entry?.defaultModel;
-  return id ? entry?.models.find((model) => model.id === id) : undefined;
+  if (!entry) return undefined;
+  if (selection.model) return entry.models.find((model) => model.id === selection.model);
+  return entry.models.find((model) => isDefault(entry, model));
 }
 
 /** The efforts the segmented row offers: those of the chosen model only. */
@@ -226,4 +240,38 @@ export function modelsLine(entry: Pick<ProviderCatalogue, "installed" | "signedI
 /** The menu's models as a selection: choosing a model of another provider resets the effort. */
 export function chooseModel(current: PickerSelection, provider: string, model: string): PickerSelection {
   return { provider, model, effort: provider === current.provider && model === current.model ? current.effort : "" };
+}
+
+/** The menu as Claude's app lays it out: the current models of each provider, numbered; older ones apart. */
+export interface PickerMenu {
+  /** One section per provider; its heading is shown only when there is more than one. */
+  sections: Array<Omit<PickerGroup, "models"> & { rows: PickerRow[] }>;
+  /** Older models, per provider, for the More models submenu. */
+  more: Array<{ id: string; label: string; rows: PickerRow[] }>;
+  /** Whether section headings are worth showing (more than one provider). */
+  headed: boolean;
+}
+
+export function pickerMenu(
+  catalogue: readonly ProviderCatalogue[], selection: PickerSelection, options: Omit<PickerOptions, "query"> = {},
+): PickerMenu {
+  const groups = pickerGroups(catalogue, selection, options);
+  // A chat tied to one program lists only that program's models, as Claude's own picker does; the other programs
+  // appear under More models, as a new chat, only where the view can start one.
+  const own = options.lockedTo ? groups.filter((group) => group.id === options.lockedTo) : groups;
+  const others = options.lockedTo && options.canStartNew
+    ? groups.filter((group) => group.id !== options.lockedTo && group.state === "ready") : [];
+  let next = 1;
+  const sections = own.map(({ models, ...group }) => ({
+    ...group,
+    rows: models.filter((row) => !row.older).map((row) => {
+      const key = next <= 9 && (!row.disabled || row.newChat) ? String(next++) : undefined;
+      return key ? { ...row, key } : row;
+    }),
+  }));
+  const more = [
+    ...own.map((group) => ({ id: group.id, label: group.label, rows: group.models.filter((row) => row.older) })),
+    ...others.map((group) => ({ id: group.id, label: `New chat with ${group.label}`, rows: group.models.filter((row) => !row.older) })),
+  ].filter((group) => group.rows.length > 0);
+  return { sections, more, headed: own.length > 1 || others.length > 0 };
 }

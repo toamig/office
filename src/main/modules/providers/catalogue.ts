@@ -23,14 +23,23 @@ const CLAUDE_NOTES: Record<string, string> = {
 
 /** The one line under a model's name: its own description when the program gave one, else what its family is for. */
 export function modelNote(providerId: string, model: ChatModel): string {
-  if (model.description) return model.description.split(/(?<=[.!?])\s/)[0]!.trim();
+  if (model.description) return providerId === "codex" ? model.description.split(/(?<=[.!?])\s/)[0]!.trim() : model.description.trim();
   if (providerId === "codex") return /mini/i.test(model.id) ? "Faster and cheaper" : "Codex model";
   const family = /(opus|sonnet|haiku|fable)/i.exec(model.id)?.[1]?.toLowerCase();
   return family ? CLAUDE_NOTES[family] ?? "" : "";
 }
 
+/** A model the provider itself calls legacy or previous generation: the picker keeps it under More models. */
+export function isOlderModel(model: Pick<ChatModel, "description">): boolean {
+  return /^(?:legacy|previous[- ]generation)\b/i.test(model.description?.trim() ?? "");
+}
+
 function toCatalogueModel(providerId: string, model: ChatModel): CatalogueModel {
-  return { id: model.id, label: model.label, note: modelNote(providerId, model), efforts: model.efforts };
+  return {
+    id: model.id, label: model.label, note: modelNote(providerId, model), efforts: model.efforts,
+    ...(isOlderModel(model) ? { older: true } : {}),
+    ...(model.resolved ? { resolved: model.resolved } : {}),
+  };
 }
 
 /**

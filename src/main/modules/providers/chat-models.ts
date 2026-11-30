@@ -25,16 +25,36 @@ export function claudeChatModel(id: string): ChatModel {
 const claudeModelInfo = z.object({
   value: z.string(),
   displayName: z.string(),
+  description: z.string().optional(),
+  /** The full model id the alias points to now ("claude-opus-5-5[1m]"). */
+  resolvedModel: z.string().optional(),
   supportedEffortLevels: z.array(z.string()).optional(),
 });
+
+/**
+ * Claude Code names its models by family ("Opus (1M context)") and puts the version in the description
+ * ("Opus 5.5 with 1M context, then a dot, then Best for everyday, complex tasks"). The label takes the version from
+ * there, so the owner can see which model it is; the rest of the description becomes the note.
+ */
+export function claudeModelLabel(displayName: string, description = ""): { label: string; note: string } {
+  const [head = "", ...rest] = description.split(/\s+·\s+/);
+  const version = /^([A-Z][a-z]+ \d+(?:\.\d+)?)\b/.exec(head.trim())?.[1];
+  const extra = /\bwith (.+)$/.exec(head.trim())?.[1];
+  const note = [extra ? `${extra[0]!.toUpperCase()}${extra.slice(1)}` : "", rest.join(", ").trim()].filter(Boolean).join(". ");
+  return { label: version ?? displayName, note };
+}
 
 export function claudeModelCatalog(data: unknown): ChatModel[] {
   if (!Array.isArray(data)) return [];
   return data.flatMap((entry): ChatModel[] => {
     const info = claudeModelInfo.safeParse(entry);
     if (!info.success || info.data.value === "default") return [];
-    const { value, displayName, supportedEffortLevels } = info.data;
-    return [{ id: value, label: displayName, efforts: supportedEffortLevels ?? claudeChatModel(value).efforts }];
+    const { value, displayName, description, resolvedModel, supportedEffortLevels } = info.data;
+    const { label, note } = claudeModelLabel(displayName, description);
+    return [{
+      id: value, label, efforts: supportedEffortLevels ?? claudeChatModel(value).efforts,
+      ...(note ? { description: note } : {}), ...(resolvedModel ? { resolved: resolvedModel } : {}),
+    }];
   });
 }
 
