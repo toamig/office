@@ -7,8 +7,16 @@ export type OfficeCall = {
   [K in OfficeTool]: { name: K; input: ToolInput<K> };
 }[OfficeTool];
 
+export const readTools = [
+  "office_list_sessions", "office_get_session", "office_project_status", "office_list_tasks",
+  "office_list_needs_you", "office_get_usage", "office_list_cloud_routines",
+] as const;
+export type ReadToolName = (typeof readTools)[number];
+export type ReadCall = Extract<OfficeCall, { name: ReadToolName }>;
+export const isReadTool = (name: string): name is ReadToolName => (readTools as readonly string[]).includes(name);
+
 export function readOnlyTool(name: OfficeTool): boolean {
-  return name === "office_list_workflows" || name === "office_open" || name === "office_preview_open";
+  return name === "office_list_workflows" || name === "office_open" || name === "office_preview_open" || isReadTool(name);
 }
 
 export function parseOfficeCall(name: unknown, input: unknown): OfficeCall {

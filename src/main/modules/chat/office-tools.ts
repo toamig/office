@@ -13,9 +13,11 @@ import { reminderDate } from "../ask/router";
 import { slugify } from "../explore/files";
 import { readNote } from "../notes/notes";
 import { privateNotes } from "../vault/scope";
-import { fieldsPreview, officeCatalog, parseOfficeCall, toolFields, workflowPreview, type OfficeCall } from "./office-tool-plan";
+import { allProfiles } from "../../../shared/permissions";
+import type { OfficeReads } from "./office-reads";
+import { fieldsPreview, isReadTool, officeCatalog, parseOfficeCall, toolFields, workflowPreview, type OfficeCall } from "./office-tool-plan";
 
-type Deps = Pick<AppContext, "bus" | "sessions" | "settings" | "store" | "scheduler" | "editor" | "explore" | "recorder" | "ops" | "tasks" | "workflowResults"> & { devServers: DevServers };
+type Deps = Pick<AppContext, "bus" | "sessions" | "settings" | "store" | "scheduler" | "editor" | "explore" | "recorder" | "ops" | "tasks" | "workflowResults"> & { devServers: DevServers; reads: OfficeReads };
 type Output = Record<string, unknown>;
 type Mutation = {
   title: string;
@@ -58,6 +60,7 @@ export class OfficeTools {
       if (body["kind"] !== "call" || signal.aborted) throw new Error("Invalid Office tool request.");
       const call = parseOfficeCall(body["name"], body["arguments"]);
       if (call.name === "office_list_workflows") return this.catalog(session);
+      if (isReadTool(call.name)) return await this.deps.reads.answer(session, call as Parameters<OfficeReads["answer"]>[1]);
       if (call.name === "office_open") return this.open(session, call.input);
       if (call.name === "office_preview_open") return this.previewOpen(session, call.input);
       if (call.name === "office_preview_start") return await this.previewStart(session, call, signal);
@@ -185,6 +188,12 @@ export class OfficeTools {
       workflows: workflowsFor(this.deps.store.state.workspace).filter((workflow) => !workflow.projectId || ids.has(workflow.projectId)),
       projects,
       pipelines: this.pipelines(),
+      profiles: Object.entries(this.deps.store.state.workspace?.roles ?? {}).map(([profileId, role]) => ({
+        id: profileId, provider: role.provider, model: role.model ?? null, effort: role.effort ?? null,
+        autonomy: role.autonomy ?? null, permissionProfile: role.permissionProfile ?? null, purpose: role.purpose ?? null,
+      })),
+      permissionProfiles: allProfiles(this.deps.store.state.workspace?.permissionProfiles)
+        .map(({ id: profileId, name, description }) => ({ id: profileId, name, description })),
     };
   }
 

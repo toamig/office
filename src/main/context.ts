@@ -49,6 +49,11 @@ import { UsageService } from "./modules/usage/usage";
 import { draftPipeline } from "./modules/tasks/pipeline-draft";
 import { DevServers, stopWithSession } from "./modules/chat/dev-servers";
 import { OfficeTools } from "./modules/chat/office-tools";
+import { OfficeReads } from "./modules/chat/office-reads";
+import { git } from "./modules/git/run";
+import { collectProjectFacts } from "./modules/brief/brief-facts";
+import { sectionLines } from "./modules/vault/sections";
+import { workflowsFor } from "../shared/workflow";
 import { RunService } from "./modules/runs/service";
 import { WorkflowResults } from "./modules/runs/workflow-results";
 import { ClaudeTokenStore, type SecretStorage } from "./modules/providers/claude-auth";
@@ -600,6 +605,24 @@ function sessionTail(agents: Agents, id: string): string {
   return agents.sessions.history(id).data.replace(ANSI, "").replace(/\r/g, "").trim();
 }
 
+/** What the assistant's reads say about a session: the last words the agent wrote. */
+function lastAnswer(agents: Agents, id: string): string {
+  const session = agents.sessions.find(id);
+  if (!session) return "";
+  if (session.mode !== "chat") return sessionTail(agents, id).slice(-3000);
+  for (const { event } of agents.chat.history(id).slice().reverse()) if (event.t === "assistant" && event.text.trim()) return event.text.trim();
+  return "";
+}
+
+/** Names for the Usage page's totals, shared by its handler and the assistant's read. */
+export function usageNames(store: WorkspaceStore, sessions: SessionService) {
+  return {
+    project: (id: string) => store.state.workspace?.projects.find((project) => project.id === id)?.name,
+    session: (id: string) => { const row = sessions.find(id); return row ? { title: row.title ?? row.provider, projectId: row.projectId } : undefined; },
+    workflow: (id: string) => workflowsFor(store.state.workspace).find((workflow) => workflow.id === id)?.name,
+  };
+}
+
 /** Fix in a session: what it reads from the rest of the app, and how it starts the chat. */
 function createFix(
   base: Base,
@@ -778,8 +801,33 @@ export async function createContext(
     bus, cwdOf: (id) => agents.sessions.find(id)?.cwd,
   });
   stopWithSession(bus, devServers, (id) => Boolean(agents.sessions.find(id)?.archivedAt));
+  const pendingRef: { service?: PendingService } = {};
+  const reads = new OfficeReads({
+    workspace: () => store.state.workspace,
+    root: () => box.current.workspaceRoot,
+    sessions: () => agents.sessions.list({ chats: true, includeArchived: true }),
+    find: (id) => agents.sessions.find(id),
+    recapOf: (id) => agents.recorder.recapOf(id),
+    lastAnswer: (id) => lastAnswer(agents, id),
+    filesChanged: async (cwd) => {
+      const result = await git(cwd, ["status", "--porcelain"]);
+      return result.code === 0 ? result.stdout.split(/\r?\n/).filter(Boolean).map((line) => line.slice(3)) : [];
+    },
+    facts: (project, since) => collectProjectFacts({
+      db, workspace: store.state.workspace!, projectsRoot: box.current.projectsRoot,
+      projectPaths: box.current.projectPaths, workspaceRoot: box.current.workspaceRoot,
+    }, project, since),
+    overview: (project) => {
+      const text = project.vault ? readText(notesPath(box.current.workspaceRoot, `${project.vault}/Overview.md`)) : "";
+      return (sectionLines(text, "Where it stands") ?? []).join("\n").trim();
+    },
+    tasks: () => orch.tasks.list(),
+    pending: () => pendingRef.service?.list() ?? [],
+    usage: () => agents.usage.summary(usageNames(store, agents.sessions)),
+    cloud: () => orch.cloud.state(),
+  });
   const officeTools = new OfficeTools({
-    devServers, bus, store, settings: () => box.current, sessions: agents.sessions, explore: agents.explore,
+    reads, devServers, bus, store, settings: () => box.current, sessions: agents.sessions, explore: agents.explore,
     recorder: agents.recorder, ops: notes.ops, scheduler: orch.scheduler, editor: orch.editor, tasks: orch.tasks,
     workflowResults: orch.workflowResults,
   });
@@ -921,6 +969,7 @@ export async function createContext(
       proposals: () => [...agents.recorder.pending(), ...orch.workflowResults.pending(), ...starterPack().pending(), ...globalRules.pending()],
     },
   });
+  pendingRef.service = pending;
   const fix = createFix(base, notes, agents, orch, pending);
   agents.github.onChange = () => pending.changed();
   // The brief says what waits on the owner, from the same list as the bell.

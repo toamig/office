@@ -1,7 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { AppSettings, GithubOverview, Inventory, ProviderStatus } from "../shared/models";
-import { workspaceView, type AppContext } from "./context";
+import { usageNames, workspaceView, type AppContext } from "./context";
 import { samplePrompt, unknownVariables } from "../shared/pipeline-prompt";
 import { startsWithWindows } from "./core/background";
 import { resolveCommand, resolveTool } from "./core/exec";
@@ -214,11 +214,7 @@ function registerSetupHandlers(ctx: AppContext): void {
   );
   ctx.ipc.handle("setup.inventory", (req) => inventory.get(req.projectId));
   ctx.ipc.handle("tools.list", (req) => ctx.toolConfig.list(req.projectId));
-  ctx.ipc.handle("usage.summary", () => ctx.usage.summary({
-    project: (id) => ctx.store.state.workspace?.projects.find((project) => project.id === id)?.name,
-    session: (id) => { const row = ctx.sessions.find(id); return row ? { title: row.title ?? row.provider, projectId: row.projectId } : undefined; },
-    workflow: (id) => workflowsFor(ctx.store.state.workspace).find((workflow) => workflow.id === id)?.name,
-  }));
+  ctx.ipc.handle("usage.summary", () => ctx.usage.summary(usageNames(ctx.store, ctx.sessions)));
   ctx.ipc.handle("usage.limits", () => {
     const limits = ctx.usage.limits("claude-code");
     return { claudeCode: limits.windows.length > 0 ? limits.windows : null, updatedAt: limits.updatedAt };
