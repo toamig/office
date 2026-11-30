@@ -82,7 +82,7 @@ for (const size of SIZES) {
         await shot(page, size.name, "explore-chat");
       }
 
-      for (const id of ["projects", "board", "workflows", "usage", "setup"]) {
+      for (const id of ["projects", "board", "workflows", "usage"]) {
         if (!wanted(id)) continue;
         if (id === "usage") {
           await page.getByTestId("usage-meter").click().catch(() => undefined);
@@ -91,6 +91,28 @@ for (const size of SIZES) {
           await page.waitForTimeout(600);
         } else await view(page, id);
         await shot(page, size.name, id);
+      }
+
+      for (const section of ["general", "folders", "programs", "rules", "notifications", "background", "advanced", "about"]) {
+        if (!wanted("setup") && !wanted(`setup-${section}`)) continue;
+        await view(page, "setup");
+        await page.getByTestId(`setup-section-${section}`).click();
+        await page.waitForTimeout(800);
+        await shot(page, size.name, `setup-${section}`);
+        if (section === "programs") {
+          // The update notice for Claude Code (the fake npm calls 2.2.0 the newest), then the update itself.
+          await page.getByTestId("tool-update-run").click().catch(() => undefined);
+          await page.waitForTimeout(150);
+          await shot(page, size.name, "setup-programs-updating");
+          await page.waitForTimeout(1500);
+          await shot(page, size.name, "setup-programs-updated");
+        }
+        if (section === "background") {
+          // The model picker of a background job.
+          await page.getByTestId("setup-section-body-background").getByRole("button", { name: /model|sonnet|opus|haiku|default/i }).first().click().catch(() => undefined);
+          await shot(page, size.name, "setup-background-picker");
+          await page.keyboard.press("Escape");
+        }
       }
     } finally {
       await app.close();

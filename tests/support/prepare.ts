@@ -78,6 +78,7 @@ export function prepareLaunch(options: LaunchOptions, relayPort: number): Prepar
     toolEnv["OFFICE_BIN_CLAUDE"] = join(repoRoot, "tests/fixtures/bin/fake-claude.mjs");
     toolEnv["OFFICE_BIN_CODEX"] = join(repoRoot, "tests/fixtures/bin/fake-codex.mjs");
     toolEnv["OFFICE_BIN_FAKE_CLAUDE"] = join(repoRoot, "tests/fixtures/bin/fake-claude.mjs");
+    toolEnv["OFFICE_BIN_NPM"] = join(repoRoot, "tests/fixtures/bin/fake-npm.mjs");
     toolEnv["OFFICE_BIN_GH"] = join(repoRoot, "tests/fixtures/bin/fake-gh.mjs");
   }
   let world: World | undefined;

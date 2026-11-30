@@ -422,6 +422,8 @@ export const ToolStatus = z.object({
   loggedIn: z.boolean().nullable(),
   problem: z.string().optional(),
   fix: z.string().optional(),
+  /** The newest version, when it is newer than the installed one. */
+  updateTo: z.string().optional(),
 });
 export type ToolStatus = z.infer<typeof ToolStatus>;
 

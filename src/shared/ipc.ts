@@ -199,6 +199,8 @@ export const channels = {
   "search.items": { req: z.void(), res: z.array(SearchItem) },
   /** The last look at the tools (a background job does the looking). */
   "setup.detectTools": { req: z.void(), res: z.array(ToolStatus) },
+  /** Updates a command-line tool with its own update command, then looks again. */
+  "setup.updateTool": { req: z.object({ id: z.string() }), res: z.void() },
   /** Looks at the tools now (Check again) and answers with the result. */
   "setup.recheckTools": { req: z.void(), res: z.array(ToolStatus) },
   /** Where the welcome flow stands: the steps, which are met, and whether the app is gated on them. */

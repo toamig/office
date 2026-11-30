@@ -114,6 +114,13 @@ function registerProjectHandlers(ctx: AppContext): void {
 /** Setup: tools, the workspace folder and providers. */
 function registerSetupHandlers(ctx: AppContext): void {
   ctx.ipc.handle("setup.detectTools", () => ctx.toolsMonitor.read());
+  ctx.ipc.handle("setup.updateTool", async (req) => {
+    try {
+      await ctx.cliUpdates.update(req.id);
+    } finally {
+      await ctx.toolsMonitor.check().catch(() => undefined);
+    }
+  });
   ctx.ipc.handle("setup.recheckTools", () => ctx.toolsMonitor.check());
   ctx.ipc.handle("setup.state", () => ctx.setupState());
   /** The projects of the workspace config, read from the file, so this works before the workspace is open. */

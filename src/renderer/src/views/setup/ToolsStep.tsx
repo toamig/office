@@ -2,7 +2,7 @@ import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import type { ToolStatus } from "@shared/models";
 import { FixButton } from "../../components/Fix";
-import { Banner, Button, Group, Skeleton, StatusBadge, notifyError } from "../../ui";
+import { Banner, Button, Group, SettingRow, Skeleton, StatusBadge, notify, notifyDone, notifyError } from "../../ui";
 import { modelsLine, providerDot, providerState } from "@shared/catalogue";
 import { useCatalogue } from "../../lib/catalogue";
 import { office } from "../../lib/ipc";
@@ -49,6 +49,7 @@ export function ToolsStep({ staySignedIn = false }: { staySignedIn?: boolean }) 
   const [run, setRun] = useState<ToolRun | null>(null);
   const [signingIn, setSigningIn] = useState(false);
   const [tokenBusy, setTokenBusy] = useState(false);
+  const [updating, setUpdating] = useState<string | null>(null);
   const token = useQuery("setup.claudeTokenStatus", undefined, ["setup.changed"]);
   const saved = token.data?.saved;
 
@@ -98,6 +99,21 @@ export function ToolsStep({ staySignedIn = false }: { staySignedIn?: boolean }) 
     }
   };
 
+  /** Updates a tool with its own command, with the progress and the result as notifications, then looks again. */
+  const updateTool = async (t: ToolStatus): Promise<void> => {
+    setUpdating(t.id);
+    notify({ tone: "info", title: `Updating ${t.label}`, detail: t.updateTo ? `To version ${t.updateTo}` : undefined, subject: `update-${t.id}` });
+    try {
+      await office.invoke("setup.updateTool", { id: t.id });
+      const now = (await office.invoke("setup.detectTools")).find((tool) => tool.id === t.id);
+      notifyDone(`${t.label} is up to date`, now?.version ? `Version ${now.version}` : undefined, `update-${t.id}`);
+    } catch (err) {
+      notifyError(err, `${t.label} was not updated`, `update-${t.id}`);
+    } finally {
+      setUpdating(null);
+    }
+  };
+
   const agentReady = (tools.data ?? []).some(
     (t) => (t.id === "claude-code" || t.id === "codex") && t.installed && t.loggedIn !== false,
   );
@@ -105,9 +121,34 @@ export function ToolsStep({ staySignedIn = false }: { staySignedIn?: boolean }) 
   const renderRow = (t: ToolStatus) => {
     const quickFix =
       t.installed && t.loggedIn !== false && Boolean(t.problem) && fixCommand(t) !== null;
+    const needed = NEEDED[t.id] && (t.id === "git" ? !t.installed : !agentReady);
+    const isProvider = AI_PROVIDERS.includes(t.id);
+    const help = (needed || isProvider || t.updateTo || quickFix || t.problem || t.fix) ? (
+      <>
+        {needed && <div data-testid="tool-needed">{NEEDED[t.id]}</div>}
+        {isProvider && <ProviderFacts id={t.id} signedInVia={t.id === "claude-code" && saved ? "A saved sign-in" : undefined} />}
+        {t.updateTo && (
+          <div className="ui-warn" data-testid="tool-update-available">Update available: {t.updateTo}</div>
+        )}
+        {quickFix ? (
+          <div className="ui-warn" data-testid="tool-update">
+            Update available: your config needs a newer Codex
+          </div>
+        ) : (
+          <>
+            {t.problem && <div className="ui-warn">{t.problem}</div>}
+            {t.fix && <div>Fix: {t.fix}</div>}
+          </>
+        )}
+      </>
+    ) : undefined;
     return (
-      <div key={t.id} className="ui-line" data-testid="tool-row">
-        <span className="w-32 font-medium">{AI_PROVIDERS.includes(t.id) && <span className="picker-dot mr-2 inline-block" style={{ background: providerDot(t.id) }} aria-hidden="true" />}{t.label}</span>
+      <SettingRow
+        key={t.id}
+        testId="tool-row"
+        title={<>{isProvider && <span className="picker-dot mr-2 inline-block" style={{ background: providerDot(t.id) }} aria-hidden="true" />}{t.label}</>}
+        help={help}
+      >
         <span className="ui-badges">
           {t.installed ? (
             <StatusBadge status="installed" label={`Installed ${t.version ?? ""}`.trim()} />
@@ -117,24 +158,11 @@ export function ToolsStep({ staySignedIn = false }: { staySignedIn?: boolean }) 
           {t.loggedIn === true && <StatusBadge status="logged-in" />}
           {t.loggedIn === false && <StatusBadge status="not-logged-in" />}
         </span>
-        <div className="ui-line-main">
-          {NEEDED[t.id] && (t.id === "git" ? !t.installed : !agentReady) && (
-            <div className="ui-muted" data-testid="tool-needed">
-              {NEEDED[t.id]}
-            </div>
-          )}
-          {AI_PROVIDERS.includes(t.id) && <ProviderFacts id={t.id} signedInVia={t.id === "claude-code" && saved ? "A saved sign-in" : undefined} />}
-          {quickFix ? (
-            <div className="ui-warn" data-testid="tool-update">
-              Update available: your config needs a newer Codex
-            </div>
-          ) : (
-            <>
-              {t.problem && <div className="ui-warn">{t.problem}</div>}
-              {t.fix && <div className="ui-muted">Fix: {t.fix}</div>}
-            </>
-          )}
-        </div>
+        {t.updateTo && (
+          <Button variant="primary" disabled={updating !== null} onClick={() => void updateTool(t)} data-testid="tool-update-run">
+            {updating === t.id ? "Updating..." : "Update"}
+          </Button>
+        )}
         {t.installed && t.loggedIn === false && (
           <Button onClick={() => void start("login", t)} data-testid="tool-login">
             Log in
@@ -167,16 +195,16 @@ export function ToolsStep({ staySignedIn = false }: { staySignedIn?: boolean }) 
           />
         )}
         {!t.installed && t.id === "codex" && (
-          <Button onClick={() => void start("run", t)} data-testid="tool-install">
-            Install (npm i -g @openai/codex)
+          <Button onClick={() => void start("run", t)} title="npm i -g @openai/codex" data-testid="tool-install">
+            Install Codex
           </Button>
         )}
-      </div>
+      </SettingRow>
     );
   };
   return (
     <div data-testid="tools-step">
-      <div className="mb-2 flex items-center">
+      <div className="mb-1 flex items-center gap-4">
         <span className="flex-1 ui-muted">
           Office drives your own command-line tools with your own logins. It never sees a password.
         </span>
@@ -187,7 +215,7 @@ export function ToolsStep({ staySignedIn = false }: { staySignedIn?: boolean }) 
       {tools.error && <Banner tone="danger">{tools.error}</Banner>}
       {tools.loading && !tools.data && <Skeleton width={30} />}
       <div data-testid="tools">
-        <Group>AI providers</Group>
+        {!staySignedIn && <Group>AI providers</Group>}
         {(tools.data ?? []).filter((t) => AI_PROVIDERS.includes(t.id)).map(renderRow)}
         <Group>Tools Office uses</Group>
         {(tools.data ?? []).filter((t) => !AI_PROVIDERS.includes(t.id)).map(renderRow)}

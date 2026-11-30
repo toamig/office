@@ -5,6 +5,7 @@ import type { MachineSettings, Pipeline } from "../shared/types";
 import { Bus } from "./core/bus";
 import { openDb, type Db } from "./core/db";
 import { resolveTool, run } from "./core/exec";
+import { CliUpdates } from "./modules/setup/cli-updates";
 import { IpcRegistry } from "./core/ipc";
 import { NtfyChannel } from "./core/channels/ntfy";
 import { ModuleManager } from "./core/modules";
@@ -156,6 +157,8 @@ export interface AppContext {
   folderTools: FolderTools;
   /** The last look at the command-line tools, refreshed in the background. */
   toolsMonitor: ToolsMonitor;
+  /** The newest versions of the AI tools, and their update commands. */
+  cliUpdates: CliUpdates;
   toolConfig: ToolConfigService;
   /** Where the welcome flow stands. */
   setupState: () => SetupState;
@@ -999,7 +1002,16 @@ export async function createContext(
   const claudeEnv = () => {
     try { return claude.auth.env(); } catch { return {}; }
   };
-  const toolsMonitor = new ToolsMonitor(() => detectTools(claudeEnv()), () => bus.emit("setup.changed", {}));
+  // Against test data (a fake home) nothing is looked up or updated unless the fake npm and the fake Claude are in place.
+  const cliUpdates = new CliUpdates({
+    run: (cmd, args, opts) => run(cmd, args, { timeoutMs: opts.timeoutMs }),
+    file: join(dataDir(), "cli-latest.json"),
+    enabled: () => !process.env["OFFICE_HOME"] || Boolean(process.env["OFFICE_BIN_NPM"] && process.env["OFFICE_BIN_CLAUDE"]),
+  });
+  const toolsMonitor = new ToolsMonitor(
+    async () => cliUpdates.annotate(await detectTools(claudeEnv())),
+    () => bus.emit("setup.changed", {}),
+  );
   const claudeSignIn = new ClaudeSignIn(tokens, claude, () => {
     bus.emit("setup.changed", {});
     void toolsMonitor.check().catch(() => undefined);
@@ -1081,6 +1093,7 @@ export async function createContext(
     healthActions: notes.healthActions,
     onboarding,
     toolsMonitor,
+    cliUpdates,
     setupState,
     ...lifecycle,
     start: async () => { await lifecycle.start(); refreshGlobal(); void updateStarter(); },

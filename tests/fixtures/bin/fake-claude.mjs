@@ -46,8 +46,16 @@ function out(obj) {
 }
 
 // ---------- simple commands ----------
+const versionFile = join(home, ".fake-claude-version");
 if (args[0] === "--version") {
-  console.log("2.1.999 (Claude Code)");
+  const updated = home && existsSync(versionFile) ? readFileSync(versionFile, "utf8").trim() : "";
+  console.log(`${updated || "2.1.999"} (Claude Code)`);
+  process.exit(0);
+}
+if (args[0] === "update") {
+  // The fake update installs the version the fake npm calls the newest.
+  if (home) writeFileSync(versionFile, process.env["FAKE_NPM_CLAUDE_LATEST"] ?? "2.2.0");
+  console.log("Claude Code updated");
   process.exit(0);
 }
 if (args[0] === "auth" && args[1] === "status") {
