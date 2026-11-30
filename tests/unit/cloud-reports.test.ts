@@ -48,7 +48,9 @@ function follower(logs: Record<string, string | number>) {
     const answer = logs[id];
     return typeof answer === "number"
       ? { action: "get_run_log", input: { action: "get_run_log", session_id: id }, status: answer, body: "boom" }
-      : { action: "get_run_log", input: { action: "get_run_log", session_id: id }, status: 200, body: JSON.stringify({ result: answer ?? "Synthetic result" }) };
+      : { action: "get_run_log", input: { action: "get_run_log", session_id: id }, status: 200,
+        // A condensed log of timed lines is sent as it is; any other answer as a JSON result.
+        body: answer?.includes("\n[") ? answer : JSON.stringify({ result: answer ?? "Synthetic result" }) };
   });
   return { follow, reads };
 }
@@ -133,6 +135,43 @@ describe("each finished cloud run is reported once", () => {
     expect(db.prepare("SELECT COUNT(*) AS n FROM cloud_runs").get()).toEqual({ n: 0 });
     await service.report([routine()], follow);
     expect(results.list()[0]?.why).toContain("Its result could not be read.");
+  });
+
+  it("reports every run missed while Office was closed, oldest first and once, but none from before it first reported", async () => {
+    const dash = "—";
+    const log = (outcome: string, words: string) =>
+      `${JSON.stringify({ session_id: "x" })}\n[2030-01-01T00:00:00Z] assistant: ${words}\n[2030-01-01T00:00:01Z] result: ${outcome} turns=3 duration=9s ${dash} ${words}`;
+    const { follow, reads } = follower({
+      cse_run_a2: log("success is_error=false", "Issue two printed."),
+      cse_run_a3: log("error_during_execution is_error=true", "The deploy step failed."),
+      cse_run_a4: "Issue four printed.",
+    });
+    const run = (id: string, day: string) => ({ id, title: "Alpha daily", url: null, createdAt: `2030-01-0${day}T07:30:00Z`, lastEventAt: `2030-01-0${day}T07:40:00Z` });
+    let listed = [run("cse_run_a1", "2"), run("cse_run_a0", "1")];
+    const later = new Date("2030-01-05T12:00:00Z");
+    const service = (now: Date) => reports({ now: () => now, runsOf: () => listed });
+
+    // First sight: only the latest run, never the one before it.
+    await service(NOW).report([routine()], follow);
+    expect(results.list().map((item) => item.runId)).toEqual(["cse_run_a1"]);
+
+    // Office was closed for three runs; the list shows them newest first, the routine's latest is a4.
+    listed = [run("cse_run_a4", "5"), run("cse_run_a3", "4"), run("cse_run_a2", "3"), run("cse_run_a1", "2"), run("cse_run_a0", "1")];
+    const latest = routine({}, { sessionId: "cse_run_a4", firedAt: "2030-01-05T07:30:00Z", finishedAt: "2030-01-05T07:40:00Z" });
+    await service(later).report([latest], follow);
+    const reported = db.prepare("SELECT session_id AS id, state FROM cloud_runs ORDER BY fired_at").all();
+    expect(reported).toEqual([
+      { id: "cse_run_a1", state: "succeeded" }, { id: "cse_run_a2", state: "succeeded" },
+      { id: "cse_run_a3", state: "failed" }, { id: "cse_run_a4", state: "succeeded" },
+    ]);
+    expect(results.list().find((item) => item.runId === "cse_run_a2")?.why).toContain("(the run of 2030-01-03, found late)");
+    expect(results.pending().map((item) => item.detail).join("\n")).toContain("> The deploy step failed.");
+    expect(reads).toEqual(["cse_run_a1", "cse_run_a2", "cse_run_a3", "cse_run_a4"]);
+
+    // Again, and after a restart: nothing new.
+    await service(later).report([latest], follow);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM cloud_runs").get()).toEqual({ n: 4 });
+    expect(reads).toHaveLength(4);
   });
 
   it("counts runs and time for the Usage page, and lists a project's runs for its page and the brief", async () => {

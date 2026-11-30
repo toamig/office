@@ -222,7 +222,7 @@ export function parseRoutines(body: string): CloudRoutine[] {
   return routines;
 }
 
-export interface CloudRunInfo { id: string; title: string | null; url: string | null; createdAt: string | null }
+export interface CloudRunInfo { id: string; title: string | null; url: string | null; createdAt: string | null; lastEventAt: string | null }
 
 /** The recent runs in a `list_runs` reply. */
 export function parseRuns(body: string): CloudRunInfo[] {
@@ -233,7 +233,10 @@ export function parseRuns(body: string): CloudRunInfo[] {
     const id = text(item?.["id"]);
     if (!item || !id) return [];
     const url = text(item["url"]);
-    return [{ id, title: text(item["title"]), url: url && /^https:\/\//.test(url) ? url : null, createdAt: text(item["created_at"]) }];
+    return [{
+      id, title: text(item["title"]), url: url && /^https:\/\//.test(url) ? url : null, createdAt: text(item["created_at"]),
+      lastEventAt: text(item["last_event_at"]),
+    }];
   });
 }
 
@@ -307,6 +310,22 @@ function fromTimedLines(lines: string[]): string | null {
   const result = parsed[last]!.text;
   const said = RESULT_TEXT.exec(result)?.[1]?.trim();
   return said ? uncut(said) : null;
+}
+
+/**
+ * Whether a run succeeded, from the last `result` line of its condensed log ("success is_error=false ..."). Null
+ * when the log does not say: a run that is not the routine's latest has no status of its own in `list_runs`.
+ */
+export function runOutcome(body: string): "succeeded" | "failed" | null {
+  let outcome: "succeeded" | "failed" | null = null;
+  for (const line of body.split("\n")) {
+    const match = TIMED_LINE.exec(line.trim());
+    if (!match || (match[1] ?? "").trim().toLowerCase() !== "result") continue;
+    const said = (match[2] ?? "").trim();
+    if (/\bis_error=true\b/i.test(said) || /^error/i.test(said)) outcome = "failed";
+    else if (/^success\b/i.test(said)) outcome = "succeeded";
+  }
+  return outcome;
 }
 
 /**

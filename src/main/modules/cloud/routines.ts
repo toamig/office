@@ -1,7 +1,7 @@
 import { CLOUD_ROUTINES_PAGE, describeCloudSchedule, type CloudRoutineView, type CloudRunView, type CloudSendTo, type CloudState } from "../../../shared/cloud";
 import {
   expectReply, isTriggerId, parseCloudStream, parseRoutines, parseRuns, remoteTriggerArgs,
-  type CloudReply, type CloudRequest, type CloudRoutine,
+  type CloudReply, type CloudRequest, type CloudRoutine, type CloudRunInfo,
 } from "./remote-trigger";
 
 /** The result of one headless claude run. */
@@ -57,6 +57,8 @@ export class CloudRoutines {
   private routines: CloudRoutine[] = [];
   /** A run's page in Claude, by run id, from list_runs. */
   private readonly urls = new Map<string, string>();
+  /** A routine's recent runs, newest first, from its last list_runs. */
+  private readonly runsBy = new Map<string, CloudRunInfo[]>();
   private inflight?: Promise<CloudState>;
   private every?: NodeJS.Timeout;
   private after?: NodeJS.Timeout;
@@ -132,7 +134,12 @@ export class CloudRoutines {
         const stream = await this.call(missing.map((routine): CloudRequest => ({ action: "list_runs", triggerId: routine.id })));
         for (const reply of stream.replies) {
           if (reply.action !== "list_runs" || reply.status !== 200) continue;
-          try { for (const run of parseRuns(reply.body)) if (run.url) this.urls.set(run.id, run.url); } catch { /* one routine's page is skipped */ }
+          try {
+            const runs = parseRuns(reply.body);
+            for (const run of runs) if (run.url) this.urls.set(run.id, run.url);
+            const trigger = reply.input?.["trigger_id"];
+            if (isTriggerId(trigger)) this.runsBy.set(trigger, runs);
+          } catch { /* one routine's page is skipped */ }
         }
       }
     } catch { /* the pages are a convenience */ }
@@ -164,6 +171,11 @@ export class CloudRoutines {
     const wait = Math.min(MAX_TIMER, next);
     this.after = setTimeout(() => void this.refresh(), Math.max(wait, 1000));
     this.after.unref?.();
+  }
+
+  /** A routine's recent runs from the last time its runs were listed, newest first. */
+  runsOf(triggerId: string): CloudRunInfo[] {
+    return this.runsBy.get(triggerId) ?? [];
   }
 
   /** The run's page, by its id. */

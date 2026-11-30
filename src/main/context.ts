@@ -535,6 +535,7 @@ function createOrchestration(base: Base, notes: Notes, agents: Agents) {
     sendTo: (id) => store.state.workspace?.cloudRoutines?.find((entry) => entry.id === id)?.sendTo ?? "worth-a-look",
     projectOf: (repositories) => projectOfRepos(repositories),
     urlOf: (sessionId) => cloud.urlOf(sessionId),
+    runsOf: (triggerId) => cloud.runsOf(triggerId),
     failed: (routine, reason, projectId) => notifier.notify({
       kind: "automation.done", ...(projectId ? { projectId } : {}), title: `${routine} failed in the cloud`,
       body: reason ?? "The routine reported no reason.", link: { view: "workflows" },
