@@ -30,6 +30,7 @@ export const READ_CHANNELS: readonly ChannelName[] = [
   "devserver.suggest",
   "tools.plugins",
   "providers.list",
+  "providers.catalogue",
   "sessions.list",
   "sessions.get",
   "sessions.history",

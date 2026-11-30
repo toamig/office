@@ -284,11 +284,20 @@ export class ChatService {
     return this.preparing.has(id) || Boolean(this.live.get(id)?.working);
   }
 
+  /** The model each provider used when none was picked, as its last catalogue named it. */
+  private readonly defaultModels = new Map<string, string>();
+
+  /** Remembers a provider's default model for the usage rows of chats that never picked one. */
+  private rememberDefault(providerId: string, catalog: { defaultModel?: { id: string } } | undefined): void {
+    if (catalog?.defaultModel) this.defaultModels.set(providerId, catalog.defaultModel.id);
+  }
+
   async state(id: string): Promise<ChatState> {
     const row = this.session(id);
     const provider = this.deps.providers.get(row.provider);
     const kind = provider?.chatKind ?? "claude";
     const catalog = await provider?.chatModels?.(row.cwd);
+    this.rememberDefault(row.provider, catalog);
     const options = this.options(id);
     const roleModel = options.model === undefined ? this.deps.sessions.roleForAgent(row).model : undefined;
     const defaultModel = roleModel
@@ -537,6 +546,10 @@ export class ChatService {
     const id = row.id;
     const picked = this.options(id);
     const kind = provider.chatKind ?? "claude";
+    // Learn the default model now, so a turn that picked none is still filed under a model name.
+    if (!picked.model && !this.defaultModels.has(row.provider)) {
+      void Promise.resolve(provider.chatModels?.(row.cwd)).then((catalog) => this.rememberDefault(row.provider, catalog)).catch(() => undefined);
+    }
     if (kind === "claude") {
       let live = this.live.get(id);
       if (live && provider instanceof ClaudeCodeProvider && live.credentialRevision !== provider.auth.revision) {
@@ -817,8 +830,19 @@ export class ChatService {
     const session = this.deps.sessions.find(id);
     this.deps.usage?.record({
       provider: live.kind === "codex" ? "codex" : "claude-code", kind: "chat", projectId: session?.projectId ?? null, sessionId: id,
-      model: null,
+      model: this.usageModel(id, session),
     }, event.usage);
+  }
+
+  /**
+   * The model name a turn's usage is filed under: the one picked in the chat, else the role's, else the one the
+   * program used when none was picked (as the catalogue last read it), so no row is ever without a model.
+   */
+  private usageModel(id: string, session: SessionRow | undefined): string {
+    const picked = this.options(id).model;
+    if (picked) return picked;
+    const role = session ? this.deps.sessions.roleForAgent(session).model : undefined;
+    return role || this.defaultModels.get(session?.provider ?? "") || "Default model";
   }
 
   private authFailure(id: string, live: Live, failure: string): void {

@@ -44,6 +44,16 @@ export interface Palette {
   infoFg: string;
   /** Selected text. */
   selection: string;
+  /**
+   * The five chart series, in a fixed order that follows the group and never its rank (Everyday 4.1). They
+   * colour marks and dots only; text stays in the text tokens. `seriesOther` is the muted ink for "Other".
+   */
+  series1: string;
+  series2: string;
+  series3: string;
+  series4: string;
+  series5: string;
+  seriesOther: string;
 }
 
 /** Warm greys with one cool accent: Iris is deliberately not the Claude app's clay orange (plan DesignSystem 1.1). */
@@ -70,6 +80,12 @@ export const PALETTES: Record<ThemeName, Palette> = {
     dangerFg: "#a52f29",
     infoFg: "#1a6283",
     selection: "#cfd5f7",
+    series1: "#2a78d6",
+    series2: "#eb6834",
+    series3: "#1baf7a",
+    series4: "#6250d6",
+    series5: "#e87ba4",
+    seriesOther: "#5e5b56",
   },
   dark: {
     bg: "#1e1d1b",
@@ -93,6 +109,12 @@ export const PALETTES: Record<ThemeName, Palette> = {
     dangerFg: "#f2958f",
     infoFg: "#6fb4d8",
     selection: "#3e4472",
+    series1: "#3987e5",
+    series2: "#d95926",
+    series3: "#199e70",
+    series4: "#9085e9",
+    series5: "#d55181",
+    seriesOther: "#b2b0ac",
   },
 };
 
@@ -145,6 +167,12 @@ export function paletteVariables(theme: ThemeName, accent?: string): Record<stri
     "--warn": p.attention,
     "--bad": p.danger,
     "--selection": p.selection,
+    "--series-1": p.series1,
+    "--series-2": p.series2,
+    "--series-3": p.series3,
+    "--series-4": p.series4,
+    "--series-5": p.series5,
+    "--series-other": p.seriesOther,
   };
 }
 

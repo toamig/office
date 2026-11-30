@@ -44,7 +44,6 @@ export function Workflows() {
   const list = useQuery("workflows.list", undefined, ["workspace.changed", "workflow.changed"]);
   const runs = useBackgroundRuns(true);
   const projects = useQuery("projects.list", undefined, ["workspace.changed"]);
-  const providers = useQuery("providers.list");
   const workspace = useQuery("workspace.get", undefined, ["workspace.changed"]);
   const [editor, setEditor] = useState<Workflow | null>();
   const [template, setTemplate] = useState(false);
@@ -117,7 +116,7 @@ export function Workflows() {
         );
       })}
       {editor !== undefined && <WorkflowForm key={editor?.id ?? (template ? "brain-upkeep" : "new-workflow")} workflow={editor}
-        template={template ? brainUpkeepTemplate : undefined} projects={available} providers={providers.data ?? []}
+        template={template ? brainUpkeepTemplate : undefined} projects={available}
         busy={saving} onClose={() => { if (!saving) setEditor(undefined); }}
         onSave={(workflow) => act("editor", async () => {
           await office.invoke(editor ? "workflows.save" : "workflows.create", workflow);

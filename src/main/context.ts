@@ -12,7 +12,7 @@ import { Notifier } from "./core/notifier";
 import { readClaudeTasks } from "./modules/workflows/claude-tasks";
 import { CloudReports } from "./modules/cloud/reports";
 import { CloudRoutines, repoKey } from "./modules/cloud/routines";
-import { cheapestModel, Scheduler } from "./core/scheduler";
+import { Scheduler } from "./core/scheduler";
 import { RelayServer } from "./core/relay-server";
 import {
   claudeSettingsPath,
@@ -34,6 +34,8 @@ import { GithubService } from "./modules/github/gh";
 import { FixService } from "./modules/pending/fix";
 import { PendingService } from "./modules/pending/service";
 import { ProjectService } from "./modules/git/service";
+import { automaticChoice } from "../shared/catalogue";
+import { ModelCatalogue } from "./modules/providers/catalogue";
 import { ProviderRegistry } from "./modules/providers/registry";
 import { syncAll, syncProject, type SyncAllDeps } from "./modules/git/syncall";
 import { notifyFromSyncReport, notifyFromWarning, WaitingWatcher } from "./modules/notify/sources";
@@ -98,6 +100,9 @@ export interface AppContext {
   ipc: IpcRegistry;
   notifier: Notifier;
   providers: ProviderRegistry;
+  catalogue: ModelCatalogue;
+  /** The provider a background job uses: its own setting when signed in, else the cheapest signed-in one. */
+  jobProvider: (setting?: string) => string;
   sessions: SessionService;
   runs: RunService;
   ask: AskService;
@@ -271,6 +276,13 @@ function createAgents(base: Base, notes: Notes, relayScript: string, tokens: Cla
   const { box, bus, db, store, notifier } = base;
   const { writer, projects } = notes;
   const providers = new ProviderRegistry(tokens);
+  const catalogue = new ModelCatalogue({
+    providers: () => providers.all(),
+    cwd: dataDir,
+    changed: () => bus.emit("setup.changed", { from: "cache" }),
+  });
+  const jobProvider = (setting = ""): string =>
+    automaticChoice(catalogue.current(), setting)?.provider ?? (setting && providers.get(setting) ? setting : cheapestProvider());
   // The task engine is built later; the broker reaches it through this hook.
   const permissionHook: { listeners: Array<(runId: string, waiting: boolean) => void> } = {
     listeners: [],
@@ -286,6 +298,7 @@ function createAgents(base: Base, notes: Notes, relayScript: string, tokens: Cla
   const usage = new UsageService({ db, changed: () => bus.emit("usage.changed", {}) });
   const runs = new RunService({
     usage,
+    defaultModel: (providerId) => catalogue.defaultModel(providerId),
     db,
     bus,
     providers,
@@ -311,7 +324,7 @@ function createAgents(base: Base, notes: Notes, relayScript: string, tokens: Cla
     projectPaths: () => box.current.projectPaths,
     workspaceRoot: () => box.current.workspaceRoot,
     settings: () => ({ enabled: box.current.briefEnabled, model: box.current.briefModel, time: box.current.briefTime }),
-    defaultProvider: cheapestProvider,
+    defaultProvider: () => jobProvider(box.current.briefProvider),
     written: () => {
       recorder.markBrief();
       bus.emit("brief.changed", {});
@@ -366,14 +379,15 @@ function createAgents(base: Base, notes: Notes, relayScript: string, tokens: Cla
       await notes.health.refresh();
     },
     complete: async (session, prompt) => {
-      const providerId = session.provider;
+      const providerId = box.current.recorderProvider && providers.get(box.current.recorderProvider)
+        ? box.current.recorderProvider : session.provider;
       const handle = runs.start({
         kind: "recorder", providerId, cwd: dataDir(), prompt, tools: "",
         ...(session.title ? { title: `Recorder for ${session.title}` } : {}),
         ...(session.projectId ? { projectId: session.projectId } : {}),
         role: {
           provider: providerId,
-          model: box.current.recorderModel || cheapestModel(providerId),
+          model: box.current.recorderModel || catalogue.cheapestModel(providerId),
           instructions: "", readOnly: true, allowedCommands: [],
         },
       });
@@ -435,6 +449,8 @@ function createAgents(base: Base, notes: Notes, relayScript: string, tokens: Cla
   });
   return {
     providers,
+    catalogue,
+    jobProvider,
     usage,
     runs,
     ask,
@@ -531,7 +547,7 @@ function createOrchestration(base: Base, notes: Notes, agents: Agents) {
       return { code: result.code, stdout: result.stdout, stderr: result.stderr };
     },
     available: () => resolveTool("claude") !== null,
-    model: () => cheapestModel("claude-code"),
+    model: () => agents.catalogue.cheapestModel("claude-code"),
     changed: () => bus.emit("cloud.changed", {}),
     projectOf: (repositories) => projectOfRepos(repositories),
     sendTo: (id) => store.state.workspace?.cloudRoutines?.find((entry) => entry.id === id)?.sendTo ?? "worth-a-look",
@@ -559,7 +575,8 @@ function createOrchestration(base: Base, notes: Notes, agents: Agents) {
     projectPath: folderOf(projects),
     root: () => box.current.workspaceRoot,
     neutralFolder: dataDir,
-    defaultProvider: cheapestProvider,
+    defaultProvider: () => agents.jobProvider(),
+    cheapestModel: (provider) => agents.catalogue.cheapestModel(provider),
     fullAutoConfirmed: () => box.current.confirmedFullAuto,
     claudeTasks: () => readClaudeTasks(claudeDir(), appDataDir()),
     tokensOf: (runId) => agents.usage.forRun(runId).tokens,
@@ -841,7 +858,7 @@ export async function createContext(
     providers: agents.providers,
     editor: orch.editor,
     draft: (description) => draftPipeline(
-      { runs: agents.runs, provider: cheapestProvider, cwd: dataDir }, description, store.state.workspace?.roles ?? {}),
+      { runs: agents.runs, provider: () => agents.jobProvider(), model: (provider) => agents.catalogue.cheapestModel(provider), cwd: dataDir }, description, store.state.workspace?.roles ?? {}),
     toolConfig: toolConfigService,
     applySettings: (patch) => {
       queueMicrotask(() => bus.emit("settings.changed", {}));
@@ -892,10 +909,10 @@ export async function createContext(
     workspace: () => store.state.workspace,
     enabled: () => box.current.requestRouterEnabled,
     complete: async (prompt) => {
-      const provider = cheapestProvider();
+      const provider = agents.jobProvider(box.current.requestRouterProvider);
       const run = agents.runs.start({
         kind: "route", providerId: provider, cwd: dataDir(), prompt, tools: "",
-        role: { provider, model: box.current.requestRouterModel || cheapestModel(provider), instructions: "", readOnly: true, allowedCommands: [] },
+        role: { provider, model: box.current.requestRouterModel || agents.catalogue.cheapestModel(provider), instructions: "", readOnly: true, allowedCommands: [] },
       });
       const result = await run.result;
       if (!result.ok) throw new Error(result.error || "The request could not be routed.");
@@ -1042,7 +1059,7 @@ export async function createContext(
     officeTools,
     devServers,
     pipelineDraft: (description) => draftPipeline(
-      { runs: agents.runs, provider: cheapestProvider, cwd: dataDir }, description, store.state.workspace?.roles ?? {}),
+      { runs: agents.runs, provider: () => agents.jobProvider(), model: (provider) => agents.catalogue.cheapestModel(provider), cwd: dataDir }, description, store.state.workspace?.roles ?? {}),
     starterPack,
     globalRules,
     gitRuleHooks,

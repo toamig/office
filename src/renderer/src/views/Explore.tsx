@@ -1,7 +1,9 @@
 import { Archive, Pencil, Pin, PinOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { SessionRow } from "@shared/models";
+import { newChatProvider, usableDefaults, type PickerSelection } from "@shared/catalogue";
+import type { ChatOptions, SessionRow } from "@shared/models";
 import { StatusChip } from "../components/StatusChip";
+import { useCatalogue } from "../lib/catalogue";
 import { useQuery } from "../lib/hooks";
 import { office } from "../lib/ipc";
 import { useUi } from "../stores/ui";
@@ -54,28 +56,49 @@ export function Explore() {
   const all = [...secret, ...saved];
   const current = all.find((s) => s.id === active) ?? all[0];
 
-  /** Claude Code when it is installed, else the first tool that can chat. */
+  const { catalogue } = useCatalogue();
+  const defaults = useQuery("settings.get", undefined, ["settings.changed"]).data?.chatDefaults ?? undefined;
+
+  /** The last provider used when it is still signed in, else Claude Code, else the first signed-in tool that can chat. */
   const providerId = (): string => {
+    const wanted = newChatProvider(catalogue, defaults);
+    if (wanted) return wanted;
     const ready = (providers.data ?? []).filter((p) => p.installed);
     return ready.find((p) => p.id === "claude-code")?.id ?? ready[0]?.id ?? "claude-code";
   };
 
-  const start = async (secretly: boolean): Promise<void> => {
+  /** A new chat starts with the model and effort of the last one, when it is on the same provider. */
+  const start = async (secretly: boolean, on?: PickerSelection): Promise<SessionRow | undefined> => {
     try {
+      const provider = on?.provider ?? providerId();
       const session = await office.invoke("explore.start", {
-        providerId: providerId(),
+        providerId: provider,
         incognito: secretly,
         mode: work && !secretly ? "work" : "read-only",
       });
+      const chosen = on ?? (usableDefaults(catalogue, defaults)?.provider === provider ? defaults : undefined);
+      if (chosen && (chosen.model || chosen.effort)) {
+        await office.invoke("chat.setOptions", { id: session.id, options: {
+          model: chosen.model, effort: chosen.effort as ChatOptions["effort"],
+        } }).catch(() => undefined);
+      }
       if (secretly) setSecret((now) => [session, ...now]);
       else sessions.reload();
       setActive(session.id);
+      return session;
     } catch (err) {
       notifyError(err, "Could not start a chat", "chat", {
         label: "Try again",
-        run: () => void start(secretly),
+        run: () => void start(secretly, on),
       });
+      return undefined;
     }
+  };
+
+  /** A model of another provider: a new chat on it, which replaces the current one when that is still empty. */
+  const otherProvider = async (current: SessionRow, next: PickerSelection, replace: boolean): Promise<void> => {
+    const started = await start(current.incognito, next);
+    if (started && replace) await close(current).catch(() => undefined);
   };
 
   // Ctrl+Shift+N opens this view with an incognito chat already started.
@@ -299,6 +322,7 @@ export function Explore() {
                   key={current.id}
                   session={current}
                   onChanged={() => sessions.reload()}
+                  onOtherProvider={(next, replace) => void otherProvider(current, next, replace)}
                   headerActions={
                     current.incognito ? null : (
                       <Button

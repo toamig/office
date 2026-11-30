@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AutonomyLevel, DEFAULT_AUTONOMY } from "./autonomy";
+import { ChatDefaults } from "./catalogue";
 import { CloudRoutineSetting } from "./cloud";
 import { Workflow } from "./workflow";
 
@@ -49,9 +50,15 @@ export const MachineSettings = z.object({
   recorderIdleMinutes: z.number().int().positive().default(10),
   requestRouterEnabled: z.boolean().default(true),
   requestRouterModel: z.string().default(""),
+  /** Which provider each background job uses; "" is automatic (the cheapest signed-in model). */
+  requestRouterProvider: z.string().default(""),
   recorderModel: z.string().default(""),
+  recorderProvider: z.string().default(""),
   briefEnabled: z.boolean().default(true),
   briefModel: z.string().default(""),
+  briefProvider: z.string().default(""),
+  /** The provider, model and effort of the last chat the owner set up, the default for a new chat. */
+  chatDefaults: ChatDefaults.optional(),
   briefTime: z.string().optional(),
   /** Days a finished session may sit unused before Office asks whether it is still needed. */
   sessionIdleDays: z.number().int().min(1).default(2),

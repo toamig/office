@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { SessionRow } from "@shared/models";
-import { Button, Dialog, Input, notifyError } from "../../ui";
+import { Button, Dialog, Input, ModelPicker, notifyError } from "../../ui";
+import { useCatalogue } from "../../lib/catalogue";
 import { office } from "../../lib/ipc";
 import { useQuery } from "../../lib/hooks";
 import { Dropdown as Select } from "../../ui";
@@ -30,7 +31,7 @@ export function StartAgentDialog({
 }) {
   const projects = useQuery("projects.list");
   const workspace = useQuery("workspace.get");
-  const providers = useQuery("providers.list");
+  const { catalogue } = useCatalogue();
   const [project, setProject] = useState(projectId ?? "");
   const [folder, setFolder] = useState(cwd ?? "");
   const [newWorktree, setNewWorktree] = useState("");
@@ -49,7 +50,6 @@ export function StartAgentDialog({
   const sessionMode = picked ?? settings.data?.sessionMode ?? "chat";
 
   const roles = Object.keys(workspace.data?.workspace?.roles ?? {});
-  const provider = providers.data?.find((p) => p.id === providerId);
 
   const start = async (): Promise<void> => {
     setBusy(true);
@@ -210,36 +210,14 @@ export function StartAgentDialog({
           </label>
         ) : (
           <>
-            <label className="grid grid-cols-[110px_1fr] items-center gap-2">
-              Provider
-              <Select
-                value={providerId}
-                onChange={(e) => setProviderId(e.target.value)}
-                data-testid="agent-provider"
-              >
-                {(providers.data ?? []).map((p) => (
-                  <option key={p.id} value={p.id} disabled={!p.installed}>
-                    {p.label}
-                    {p.installed ? "" : " (not installed)"}
-                  </option>
-                ))}
-              </Select>
-            </label>
-            <label className="grid grid-cols-[110px_1fr] items-center gap-2">
+            <div className="grid grid-cols-[110px_1fr] items-center gap-2">
               Model
-              <input
-                list="agent-models"
-                value={model}
-                placeholder="tool default"
-                onChange={(e) => setModel(e.target.value)}
-                data-testid="agent-model"
-              />
-              <datalist id="agent-models">
-                {(provider?.models ?? []).map((m) => (
-                  <option key={m} value={m} />
-                ))}
-              </datalist>
-            </label>
+              <div>
+                <ModelPicker field effort={false} label="Model" testId="agent-model" catalogue={catalogue}
+                  value={{ provider: providerId, model, effort: "" }}
+                  onChange={(next) => { setProviderId(next.provider || "claude-code"); setModel(next.model); }} />
+              </div>
+            </div>
           </>
         )}
         <label className="grid grid-cols-[110px_1fr] items-start gap-2">

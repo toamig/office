@@ -1,7 +1,8 @@
 import { GitBranch, PanelRightOpen } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { emptyChat, reduceChat, replayChat, toolGroup, type ChatItem, type ChatState as Conversation } from "@shared/chat";
-import type { ChatLine, ChatOptions, ChatState, SessionRow } from "@shared/models";
+import type { PickerSelection } from "@shared/catalogue";
+import type { ChatLine, ChatState, SessionRow } from "@shared/models";
 import { isChatSession } from "@shared/roles";
 import { AutonomyPicker } from "../../components/AutonomyPicker";
 import type { SessionRecap } from "@shared/recap";
@@ -13,7 +14,7 @@ import { StatusChip } from "../../components/StatusChip";
 import { useSessionActions } from "../../components/SessionActions";
 import { office } from "../../lib/ipc";
 import { useUi } from "../../stores/ui";
-import { Button, Dropdown, IconButton, OverflowMenu, SplitPane, notifyError } from "../../ui";
+import { Button, IconButton, OverflowMenu, SplitPane, notifyError } from "../../ui";
 import { ToolRunDialog, type ToolRun } from "../setup/ToolRunDialog";
 import { LivePlan, ToolGroup, TurnStatus } from "./Activity";
 import { Composer } from "./Composer";
@@ -21,6 +22,7 @@ import { ChatAssets, isArtifactPath, toolPaths, wroteFile } from "./ChatAssets";
 import { ChatSidePanel, type SideTab } from "./ChatSidePanel";
 import { slashMenu, type SlashCommand } from "./commands";
 import { ChatMessage } from "./Messages";
+import { ChatModelPicker } from "./ChatModelPicker";
 import { QueuedMessage } from "./QueuedMessage";
 import { RewindDialog } from "./RewindDialog";
 
@@ -71,32 +73,6 @@ function groupMessages(items: ChatItem[]) {
   return groups;
 }
 
-function ChatChoices({ state, working, onChange }: {
-  state: ChatState | null;
-  working: boolean;
-  onChange: (patch: ChatOptions) => void;
-}) {
-  const model = state?.options.model ?? "";
-  const effort = state?.options.effort ?? "";
-  const choices = state?.models ?? [];
-  const efforts = model ? choices.find((choice) => choice.id === model)?.efforts ?? [] : state?.defaultModel?.efforts ?? [];
-  return <>
-    <Dropdown className="chat-select" aria-label="Model" data-testid="chat-model" value={model}
-      disabled={!state || working} onChange={(event) => onChange({ model: event.target.value, effort: "" })}>
-      <option value="">{state?.defaultModel
-        ? `Default (${state.defaultModel.label}, the tool's default)`
-        : "Default model"}</option>
-      {model && !choices.some((choice) => choice.id === model) && <option value={model}>{model}</option>}
-      {choices.map((choice) => <option key={choice.id} value={choice.id}>{choice.label}</option>)}
-    </Dropdown>
-    {efforts.length > 0 && <Dropdown className="chat-select" aria-label="Effort" value={efforts.includes(effort) ? effort : ""}
-      disabled={working} onChange={(event) => onChange({ effort: event.target.value as ChatOptions["effort"] })}>
-      <option value="">Default effort</option>
-      {efforts.map((level) => <option key={level} value={level}>{level === "xhigh" ? "Extra high" : level.charAt(0).toUpperCase() + level.slice(1)}</option>)}
-    </Dropdown>}
-  </>;
-}
-
 /** What the session did and where it left off, shown at the top of a reopened session. */
 function WhereItLeftOff({ recap }: { recap: SessionRecap }) {
   return (
@@ -112,10 +88,12 @@ function WhereItLeftOff({ recap }: { recap: SessionRecap }) {
   );
 }
 
-export function ChatView({ session, onChanged, headerActions }: {
+export function ChatView({ session, onChanged, headerActions, onOtherProvider }: {
   session: SessionRow;
   onChanged: () => void;
   headerActions?: ReactNode;
+  /** Opens a chat on another provider's model; given only where the view can start chats (the Chat view). */
+  onOtherProvider?: (next: PickerSelection, replace: boolean) => void;
 }) {
   const id = session.id;
   const plain = isChatSession(session);
@@ -237,7 +215,7 @@ export function ChatView({ session, onChanged, headerActions }: {
         case "model":
         case "effort": {
           const label = entry.name === "model" ? "Model" : "Effort";
-          const picker = chat.current?.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+          const picker = chat.current?.querySelector<HTMLButtonElement>('button[aria-label="Model"]');
           if (!picker || picker.disabled) throw new Error(`${label} is unavailable for this turn or model.`);
           picker.focus();
           picker.click();
@@ -343,9 +321,14 @@ export function ChatView({ session, onChanged, headerActions }: {
           onSend={(text, images) => act(() => office.invoke("chat.send", { id, text, images }))}
           onStop={() => void act(() => office.invoke("chat.stop", { id }))}
           controls={<>
-            <ChatChoices state={state} working={working} onChange={(options) => {
-              void act(() => office.invoke("chat.setOptions", { id, options }));
-            }} />
+            <ChatModelPicker session={session} state={state} working={working}
+              hasMessages={items.some((item) => item.kind === "user")} onOtherProvider={onOtherProvider}
+              onOptions={(options) => {
+                void act(() => office.invoke("chat.setOptions", { id, options }));
+                if (!session.incognito) void office.invoke("settings.set", { chatDefaults: {
+                  provider: session.provider, model: options.model ?? "", effort: options.effort ?? "",
+                } }).catch(() => undefined);
+              }} />
             {session.autonomy && <AutonomyPicker value={session.autonomy} disabled={working}
               onChange={(level) => office.invoke("sessions.setAutonomy", { id, level }).then(onChanged)} />}
             {!plain && <OverflowMenu label="More about this session" testId="chat-more" items={[{

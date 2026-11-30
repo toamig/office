@@ -1,5 +1,6 @@
 import { Bot, Cpu, User } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
+import { PROVIDER_NAMES } from "@shared/catalogue";
 import { labelOf } from "@shared/tone";
 import { StatusBadge } from "./Status";
 import { Time } from "./Text";
@@ -24,7 +25,6 @@ export interface DiagramStage {
   variants?: Array<{ n: number; status: string }>;
 }
 
-const PROVIDERS: Record<string, string> = { "claude-code": "Claude Code", codex: "Codex" };
 
 /** "plan" reads "Plan", "docs-writer" reads "Docs writer". */
 export const sentence = (id: string): string => {
@@ -33,7 +33,7 @@ export const sentence = (id: string): string => {
 };
 
 export const providerName = (id: string | null): string =>
-  id ? (PROVIDERS[id] ?? sentence(id)) : "no provider yet";
+  id ? (PROVIDER_NAMES[id] ?? sentence(id)) : "no provider yet";
 
 /** Below this width the stages stack top to bottom, so none is ever cut off. */
 const STACK_BELOW = 640;

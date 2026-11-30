@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { UsageReport } from "./usage";
 import { AutonomyLevel } from "./autonomy";
+import { ChatDefaults } from "./catalogue";
 import { Workspace } from "./schemas";
 
 /** What the renderer learns about the app configuration. Never includes the relay token. */
@@ -695,7 +696,7 @@ export const ChatOptions = z.object({
 });
 export type ChatOptions = z.infer<typeof ChatOptions>;
 
-export const ChatModel = z.object({ id: z.string(), label: z.string(), efforts: z.array(z.string()) });
+export const ChatModel = z.object({ id: z.string(), label: z.string(), efforts: z.array(z.string()), description: z.string().optional() });
 export type ChatModel = z.infer<typeof ChatModel>;
 
 export const ChatState = z.object({
@@ -1106,13 +1107,17 @@ export const AppSettings = z.object({
   confirmedFullAuto: z.boolean(),
   briefEnabled: z.boolean(),
   briefModel: z.string(),
+  briefProvider: z.string(),
   briefTime: z.string(),
   recorderEnabled: z.boolean(),
   recorderModel: z.string(),
+  recorderProvider: z.string(),
   recorderIdleMinutes: z.number(),
   learningEnabled: z.boolean(),
   requestRouterEnabled: z.boolean(),
   requestRouterModel: z.string(),
+  requestRouterProvider: z.string(),
+  chatDefaults: ChatDefaults.nullable(),
   sessionIdleDays: z.number(),
   maxRunningSessions: z.number(),
   sessionsMulti: z.boolean(),
@@ -1143,13 +1148,17 @@ export const AppSettingsPatch = z.object({
   confirmedFullAuto: z.literal(true).optional(),
   briefEnabled: z.boolean().optional(),
   briefModel: z.string().max(120).optional(),
+  briefProvider: z.string().max(60).optional(),
   briefTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/).optional(),
   recorderEnabled: z.boolean().optional(),
   recorderModel: z.string().max(120).optional(),
+  recorderProvider: z.string().max(60).optional(),
   recorderIdleMinutes: z.number().int().min(1).max(120).optional(),
   learningEnabled: z.boolean().optional(),
   requestRouterEnabled: z.boolean().optional(),
   requestRouterModel: z.string().max(120).optional(),
+  requestRouterProvider: z.string().max(60).optional(),
+  chatDefaults: ChatDefaults.optional(),
   sessionIdleDays: z.number().int().min(1).max(60).optional(),
   maxRunningSessions: z.number().int().min(1).max(12).optional(),
   sessionsMulti: z.boolean().optional(),

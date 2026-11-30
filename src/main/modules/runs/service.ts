@@ -55,6 +55,8 @@ export interface RunServiceDeps {
   fullAutoConfirmed?: () => boolean;
   /** Where the tokens and cost each run reports are kept. */
   usage?: UsageService;
+  /** The model a provider uses when a run names none, so its usage rows still carry a model. */
+  defaultModel?: (providerId: string) => string | undefined;
   /**
    * What a builder stage needs to ask the owner. Without it, a writable run gets only its allowed commands
    * and anything else is refused.
@@ -169,7 +171,7 @@ export class RunService {
       if (done.usage?.length) {
         this.deps.usage?.record({
           provider: req.providerId, kind: req.usageKind ?? USAGE_KINDS[req.kind], projectId: req.projectId ?? null,
-          workflowId: req.workflowId ?? null, runId: id, model: req.role?.model ?? null,
+          workflowId: req.workflowId ?? null, runId: id, model: req.role?.model ?? this.deps.defaultModel?.(req.providerId) ?? "Default model",
         }, done.usage);
       }
       if (done.limits?.length) this.deps.usage?.setLimits(req.providerId === "codex" ? "codex" : "claude-code", done.limits);

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Db } from "../../core/db";
+import { providerLabel } from "../../../shared/catalogue";
 import {
   USAGE_KIND_LABELS, UsageKind, emptyTotals, type LimitWindow, type UsageReport, type UsageRow, type UsageTotals, type UsageView,
 } from "../../../shared/usage";
@@ -139,7 +140,7 @@ export class UsageService {
     const rowsOf = (map: Map<string, UsageTotals>, label: (key: string) => string, link: (key: string) => UsageRow["link"], limit = 50): UsageRow[] =>
       [...map].map(([key, totals]) => ({ key, label: label(key), totals, link: link(key) }))
         .sort((a, b) => b.totals.tokens - a.totals.tokens).slice(0, limit);
-    const program = (id: string): string => id === "codex" ? "Codex" : id === "claude-code" ? "Claude Code" : id;
+    const program = providerLabel;
     const limits = this.limits("claude-code");
     return {
       today, week, month,

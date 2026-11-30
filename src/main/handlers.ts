@@ -284,6 +284,7 @@ function registerSetupHandlers(ctx: AppContext): void {
     },
   );
   ctx.ipc.handle("providers.list", () => providerList.get(null));
+  ctx.ipc.handle("providers.catalogue", () => ctx.catalogue.list());
   // Fix in a session starts a chat with Claude Code when it is installed, else with the first agent that can chat.
   ctx.ipc.handle("fix.start", async (req) => {
     const list = await providerList.get(null);
@@ -299,7 +300,10 @@ function registerSetupHandlers(ctx: AppContext): void {
   ctx.ipc.handle("fix.list", () => ctx.fix.list());
   // The tools were looked at again (Check again, the timer): the providers are asked again too.
   ctx.bus.on("setup.changed", (event) => {
-    if ((event.payload as { from?: string } | null)?.from !== "cache") providerList.invalidate();
+    if ((event.payload as { from?: string } | null)?.from !== "cache") {
+      providerList.invalidate();
+      ctx.catalogue.invalidate();
+    }
   });
   void providerList.refresh(null).catch(() => undefined);
   void inventory.refresh(undefined).catch(() => undefined);
@@ -626,13 +630,17 @@ function registerConfigHandlers(ctx: AppContext): void {
       confirmedFullAuto: s.confirmedFullAuto,
       briefEnabled: s.briefEnabled,
       briefModel: s.briefModel,
+      briefProvider: s.briefProvider,
       briefTime: s.briefTime ?? ctx.store.state.workspace?.briefTime ?? "08:00",
       recorderEnabled: s.recorderEnabled,
       recorderModel: s.recorderModel,
+      recorderProvider: s.recorderProvider,
       recorderIdleMinutes: s.recorderIdleMinutes,
       learningEnabled: s.learningEnabled,
       requestRouterEnabled: s.requestRouterEnabled,
       requestRouterModel: s.requestRouterModel,
+      requestRouterProvider: s.requestRouterProvider,
+      chatDefaults: s.chatDefaults ?? null,
       sessionIdleDays: s.sessionIdleDays,
       maxRunningSessions: s.maxRunningSessions,
       sessionsMulti: s.sessionsMulti,

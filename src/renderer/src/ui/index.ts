@@ -37,3 +37,5 @@ export {
   type WorkbenchPanel,
   type WorkbenchPreset,
 } from "./Workbench";
+export { Popover } from "./Popover";
+export { ModelPicker } from "./ModelPicker";

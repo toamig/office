@@ -124,7 +124,7 @@ export interface Provider {
   /** The command that logs in, for callers that open the terminal themselves. */
   loginCommand(): CommandSpec;
   models(): Promise<string[]>;
-  chatModels?(cwd: string): Promise<{ models: ChatModel[]; defaultModel?: ChatModel }>;
+  chatModels?(cwd: string): Promise<{ models: ChatModel[]; defaultModel?: ChatModel; fallback?: boolean }>;
   interactiveCommand(o: RunOptions): CommandSpec;
   headless(o: RunOptions & { prompt: string; resumeId?: string }): AgentRun;
   resumeCommand(providerSessionId: string, o: RunOptions): CommandSpec;

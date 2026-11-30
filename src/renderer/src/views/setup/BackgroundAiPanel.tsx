@@ -2,7 +2,8 @@ import { useState, type ReactNode } from "react";
 import type { AppSettingsPatch } from "@shared/models";
 import { office } from "../../lib/ipc";
 import { useQuery } from "../../lib/hooks";
-import { Card, Group, Input, notifyError } from "../../ui";
+import { useCatalogue } from "../../lib/catalogue";
+import { Card, Group, Input, ModelPicker, notifyError } from "../../ui";
 
 function Job({ label, enabled, toggle, children, disabled }: {
   label: string; enabled: boolean; toggle: (on: boolean) => void; children?: ReactNode; disabled?: boolean;
@@ -18,9 +19,13 @@ function Job({ label, enabled, toggle, children, disabled }: {
   );
 }
 
-function ModelField({ job, model, save, fallback = "Cheapest available" }: { job: string; model: string; save: (value: string) => void; fallback?: string }) {
-  return <Input key={model} hideLabel label={`${job} model`} defaultValue={model} placeholder={fallback}
-    maxLength={120} onBlur={(event) => { if (model !== event.target.value.trim()) save(event.target.value.trim()); }} />;
+/** A job's provider and model in one picker; its first row leaves both to Office. */
+function JobModel({ job, provider, model, automatic = "Automatic: cheapest signed-in model", save }: {
+  job: string; provider: string; model: string; automatic?: string; save: (provider: string, model: string) => void;
+}) {
+  const { catalogue } = useCatalogue();
+  return <ModelPicker field effort={false} label={`${job} model`} automatic={automatic} catalogue={catalogue}
+    value={{ provider, model, effort: "" }} onChange={(next) => save(next.provider, next.model)} />;
 }
 
 export function BackgroundAiPanel() {
@@ -47,12 +52,14 @@ export function BackgroundAiPanel() {
       {s && (
         <>
           <Job label="Morning brief" enabled={s.briefEnabled} toggle={(briefEnabled) => void set({ briefEnabled })}>
-            <ModelField job="Morning brief" model={s.briefModel} fallback="Sonnet" save={(briefModel) => void set({ briefModel })} />
+            <JobModel job="Morning brief" provider={s.briefProvider} model={s.briefModel} automatic="Automatic: Sonnet"
+              save={(briefProvider, briefModel) => void set({ briefProvider, briefModel })} />
             <Input type="time" hideLabel label="Morning brief time" value={s.briefTime}
               onChange={(event) => { if (event.target.value) void set({ briefTime: event.target.value }); }} />
           </Job>
           <Job label="Recorder" enabled={s.recorderEnabled} toggle={(recorderEnabled) => void set({ recorderEnabled })}>
-            <ModelField job="Recorder" model={s.recorderModel} save={(recorderModel) => void set({ recorderModel })} />
+            <JobModel job="Recorder" provider={s.recorderProvider} model={s.recorderModel}
+              save={(recorderProvider, recorderModel) => void set({ recorderProvider, recorderModel })} />
             <Input type="number" className="w-20" min={1} max={120} key={s.recorderIdleMinutes} defaultValue={s.recorderIdleMinutes}
               hideLabel label="Recorder idle minutes" onBlur={(event) => {
                 const recorderIdleMinutes = Number(event.target.value);
@@ -62,10 +69,11 @@ export function BackgroundAiPanel() {
             <span className="ui-line-sub">idle minutes or at wrap-up</span>
           </Job>
           <Job label="Learning" enabled={s.learningEnabled} toggle={(learningEnabled) => void set({ learningEnabled })}>
-            <span className="ui-line-sub">Uses the recorder model and schedule</span>
+            <span className="ui-line-sub">Uses the recorder’s model and schedule</span>
           </Job>
           <Job label="Request router" enabled={s.requestRouterEnabled} toggle={(requestRouterEnabled) => void set({ requestRouterEnabled })}>
-            <ModelField job="Request router" model={s.requestRouterModel} save={(requestRouterModel) => void set({ requestRouterModel })} />
+            <JobModel job="Request router" provider={s.requestRouterProvider} model={s.requestRouterModel}
+              save={(requestRouterProvider, requestRouterModel) => void set({ requestRouterProvider, requestRouterModel })} />
             <span className="ui-line-sub">When you send a request</span>
           </Job>
         </>

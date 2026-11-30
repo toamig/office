@@ -3,6 +3,12 @@ import type { ChatModel } from "../../../shared/models";
 import { spawnStream } from "../../core/exec";
 import type { CommandSpec } from "./types";
 
+/** Codex's built-in models, shown with a note when its own list could not be read. */
+export const CODEX_FALLBACK_MODELS: ChatModel[] = [
+  { id: "gpt-5.4", label: "GPT-5.4", efforts: ["low", "medium", "high"] },
+  { id: "gpt-5.4-mini", label: "GPT-5.4 mini", efforts: ["low", "medium", "high"] },
+];
+
 export function claudeChatModel(id: string): ChatModel {
   const match = /(?:^|claude-)(opus|sonnet|haiku|fable)(?:-(\d)(?:-(\d))?)?/i.exec(id);
   const family = match?.[1];
@@ -34,7 +40,7 @@ export function claudeModelCatalog(data: unknown): ChatModel[] {
 
 const modelPage = z.object({
   data: z.array(z.object({
-    model: z.string(), displayName: z.string(), isDefault: z.boolean(),
+    model: z.string(), displayName: z.string(), isDefault: z.boolean(), description: z.string().optional(),
     supportedReasoningEfforts: z.array(z.object({ reasoningEffort: z.string() })),
   })),
   nextCursor: z.string().nullable().optional(),
@@ -64,7 +70,10 @@ export async function codexChatModels(command: CommandSpec, cwd: string, configu
           const page = modelPage.safeParse(response.result);
           if (!page.success) break;
           for (const item of page.data.data) {
-            const model = { id: item.model, label: item.displayName, efforts: item.supportedReasoningEfforts.map((entry) => entry.reasoningEffort) };
+            const model = {
+              id: item.model, label: item.displayName, efforts: item.supportedReasoningEfforts.map((entry) => entry.reasoningEffort),
+              ...(item.description ? { description: item.description } : {}),
+            };
             models.push(model);
             if (item.isDefault) defaultModel = model;
           }

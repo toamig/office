@@ -3,7 +3,8 @@ import {
   WorkflowMayDo, WorkflowOutput, WorkflowRead, workflowMayDoLabels, workflowOutputLabels, type Workflow,
 } from "@shared/workflow";
 import { validCron } from "@shared/schedule";
-import { Button, Dialog, Dropdown, Input, Textarea } from "../../ui";
+import { useCatalogue } from "../../lib/catalogue";
+import { Button, Dialog, Dropdown, Input, ModelPicker, Textarea } from "../../ui";
 import { SchedulePicker } from "./SchedulePicker";
 
 const mayDoHelp = {
@@ -12,11 +13,10 @@ const mayDoHelp = {
   project: "Edits files and runs checks in the chosen project.",
 } as const;
 
-export function WorkflowForm({ workflow, template, projects, providers, onSave, onClose, busy }: {
+export function WorkflowForm({ workflow, template, projects, onSave, onClose, busy }: {
   workflow: Workflow | null;
   template?: Workflow;
   projects: Array<{ id: string; name: string }>;
-  providers: Array<{ id: string; label: string }>;
   onSave: (workflow: Workflow) => Promise<void>;
   onClose: () => void;
   busy: boolean;
@@ -25,6 +25,7 @@ export function WorkflowForm({ workflow, template, projects, providers, onSave, 
     id: "", name: "", schedule: null, projectId: null, read: "brain", mayDo: "read", web: true, prompt: "",
     enabled: true, output: "worth-a-look",
   });
+  const { catalogue } = useCatalogue();
   const update = (patch: Partial<Workflow>) => setDraft((value) => ({ ...value, ...patch }));
   const id = workflow?.id ?? draft.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const scheduleBad = draft.schedule !== null && (!draft.schedule.trim() || !validCron(draft.schedule));
@@ -95,12 +96,12 @@ export function WorkflowForm({ workflow, template, projects, providers, onSave, 
         <details open={Boolean(draft.model || draft.provider)}>
           <summary className="ui-label cursor-pointer">Agent and model</summary>
           <div className="grid gap-2 pt-2">
-            <Dropdown aria-label="Agent tool" value={draft.provider ?? ""} onChange={(event) => update({ provider: event.target.value })}>
-              <option value="">Choose automatically</option>
-              {providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.label}</option>)}
-            </Dropdown>
-            <Input label="Model" placeholder={writes ? "Sonnet" : "Cheapest available"} value={draft.model ?? ""}
-              onChange={(event) => update({ model: event.target.value })} />
+            <div>
+              <ModelPicker field effort={false} label="Agent and model" catalogue={catalogue}
+                automatic={writes ? "Automatic: Sonnet" : "Automatic: cheapest signed-in model"}
+                value={{ provider: draft.provider ?? "", model: draft.model ?? "", effort: "" }}
+                onChange={(next) => update({ provider: next.provider, model: next.model })} />
+            </div>
           </div>
         </details>
       </div>

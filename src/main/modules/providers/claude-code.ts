@@ -212,10 +212,17 @@ export class ClaudeCodeProvider implements Provider {
     return CLAUDE_MODELS;
   }
 
+  fallbackChatModels() {
+    return CLAUDE_MODELS.map(claudeChatModel);
+  }
+
   async chatModels() {
     const id = await this.auth.model();
     const defaultModel = id ? claudeChatModel(id) : undefined;
-    return { models: this.auth.models.length ? this.auth.models : CLAUDE_MODELS.map(claudeChatModel), defaultModel };
+    return {
+      models: this.auth.models.length ? this.auth.models : CLAUDE_MODELS.map(claudeChatModel), defaultModel,
+      fallback: this.auth.models.length === 0,
+    };
   }
 
   /** Flags that carry a role: model, effort, permission mode and standing instructions. */

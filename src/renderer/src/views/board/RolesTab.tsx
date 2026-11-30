@@ -2,7 +2,7 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { AUTONOMY_LEVELS, DEFAULT_AUTONOMY, roleAutonomy, type AutonomyLevel } from "@shared/autonomy";
 import type { Role } from "@shared/types";
-import { effortsFor, modelFits } from "@shared/roles";
+import { useCatalogue } from "../../lib/catalogue";
 import { useQuery } from "../../lib/hooks";
 import { office } from "../../lib/ipc";
 import { useUi } from "../../stores/ui";
@@ -15,22 +15,13 @@ import {
   Dropdown,
   EmptyState,
   Input,
-  SegmentedControl,
-  StatusBadge,
+  ModelPicker,
   SplitPane,
   Textarea,
   notifyDone,
   notifyError,
   sentence,
 } from "../../ui";
-
-const EFFORT_LABELS: Record<string, string> = {
-  low: "Low",
-  medium: "Medium",
-  high: "High",
-  xhigh: "Very high",
-  max: "Max",
-};
 
 /** Starting points for a new role's purpose, instructions and autonomy. */
 const TEMPLATES: Record<
@@ -112,13 +103,9 @@ function RoleForm({
   goTo: (tab: "pipelines") => void;
 }) {
   const navigate = useUi((s) => s.navigate);
-  const providers = useQuery("providers.list");
+  const { catalogue } = useCatalogue();
   const workspace = useQuery("workspace.get", undefined, ["workspace.changed"]);
   const [draft, setDraft] = useState<Role>(role);
-  const models = providers.data?.find((p) => p.id === draft.provider)?.models ?? [];
-  const known = Object.fromEntries((providers.data ?? []).map((p) => [p.id, p.models]));
-  const fits = modelFits(draft.provider, draft.model, known);
-  const efforts = effortsFor(draft.provider);
   const autonomy = roleAutonomy(draft) ?? DEFAULT_AUTONOMY;
   const usedIn = Object.entries(workspace.data?.workspace?.pipelines ?? {}).flatMap(([pid, p]) =>
     p.stages.filter((s) => s.role === id).map((s) => ({ pid, name: p.name, stage: s.id })),
@@ -187,89 +174,19 @@ function RoleForm({
         onChange={(e) => set("purpose", e.target.value)}
         data-testid="role-purpose"
       />
-      <div className="grid gap-4 md:grid-cols-2">
-        <label className="grid gap-1">
-          <span className="ui-label">Provider</span>
-          <Dropdown
-            value={draft.provider}
-            onChange={(e) =>
-              setDraft((d) => {
-                const next = { ...d, provider: e.target.value };
-                // An effort the new provider does not accept is dropped; a model that does not fit is flagged.
-                if (next.effort && !effortsFor(e.target.value).includes(next.effort))
-                  delete next.effort;
-                return next;
-              })
-            }
-            data-testid="role-provider"
-          >
-            {(providers.data ?? []).map((p) => (
-              <option key={p.id} value={p.id} disabled={!p.installed}>
-                {p.label}
-                {p.installed ? "" : " (not installed)"}
-              </option>
-            ))}
-            {!providers.data?.some((p) => p.id === draft.provider) && (
-              <option value={draft.provider}>{draft.provider}</option>
-            )}
-          </Dropdown>
-          <span className="ui-helper">The command-line tool that does the work.</span>
-        </label>
-        <label className="grid gap-1">
-          <span className="ui-label">Model</span>
-          <Dropdown
-            value={draft.model ?? ""}
-            onChange={(e) => set("model", e.target.value)}
-            data-testid="role-model"
-          >
-            <option value="">The tool&apos;s default</option>
-            {models.map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
-            {draft.model && !models.includes(draft.model) && (
-              <option value={draft.model}>{draft.model} (not offered here)</option>
-            )}
-          </Dropdown>
-          {fits ? (
-            <span className="ui-helper">Which model the tool uses for this role.</span>
-          ) : (
-            <span className="ui-badges" data-testid="role-model-mismatch">
-              <StatusBadge
-                status="info"
-                tone="attention"
-                label="This model does not fit this provider"
-              />
-              <Button
-                size="sm"
-                onClick={() => set("model", undefined)}
-                data-testid="role-model-fix"
-              >
-                Use the default model
-              </Button>
-            </span>
-          )}
-        </label>
-      </div>
       <div className="grid gap-1">
-        <span className="ui-label">Effort</span>
-        <SegmentedControl
-          label="Effort"
-          value={draft.effort ?? ""}
-          onChange={(v) => set("effort", (v || undefined) as Role["effort"])}
-          options={[
-            { value: "", label: "Default", testId: "role-effort-default" },
-            ...efforts.map((value) => ({
-              value,
-              label: EFFORT_LABELS[value] ?? value,
-              testId: `role-effort-${value}`,
-            })),
-          ]}
-        />
-        <span className="ui-helper">
-          How hard the model thinks. More effort is slower and costs more.
-        </span>
+        <span className="ui-label">Model</span>
+        <div>
+          <ModelPicker field label="Model" testId="role-model" catalogue={catalogue}
+            value={{ provider: draft.provider, model: draft.model ?? "", effort: draft.effort ?? "" }}
+            onChange={(next) => setDraft((d) => {
+              const { model: _model, effort: _effort, ...rest } = d;
+              return { ...rest, provider: next.provider || d.provider,
+                ...(next.model ? { model: next.model } : {}),
+                ...(next.effort ? { effort: next.effort as Role["effort"] } : {}) } as Role;
+            })} />
+        </div>
+        <span className="ui-helper">The tool, model and effort that do the work. More effort is slower and costs more.</span>
       </div>
       <div className="grid gap-1">
         <span className="ui-label">Autonomy</span>

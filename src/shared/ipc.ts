@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AutonomyLevel } from "./autonomy";
+import { ProviderCatalogue } from "./catalogue";
 import { OfficeConfirmation } from "./office-tools";
 import { SessionRecap } from "./recap";
 import { LimitWindow, UsageTotals, UsageView } from "./usage";
@@ -310,6 +311,7 @@ export const channels = {
     res: z.string().nullable(),
   },
   "providers.list": { req: z.void(), res: z.array(ProviderStatus) },
+  "providers.catalogue": { req: z.void(), res: z.array(ProviderCatalogue) },
   "sessions.list": {
     req: z.object({ projectId: z.string().optional(), includeArchived: z.boolean().optional() }),
     res: z.array(SessionRow),

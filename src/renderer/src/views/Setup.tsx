@@ -18,7 +18,7 @@ import { PermissionsTab } from "./board/PermissionsTab";
 const SECTIONS = [
   { id: "general", label: "General" },
   { id: "folders", label: "Folders" },
-  { id: "programs", label: "Agent programs" },
+  { id: "programs", label: "AI providers" },
   { id: "rules", label: "Brain rules" },
   { id: "notifications", label: "Notifications" },
   { id: "background", label: "Background AI" },

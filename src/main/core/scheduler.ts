@@ -3,6 +3,7 @@ import { closeSync, openSync, readSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { Cron } from "croner";
 import { applyAutonomy, effectiveAutonomy, type AutonomyLevel } from "../../shared/autonomy";
+import { staticCheapest } from "../../shared/catalogue";
 import { nextRuns, validCron } from "../../shared/schedule";
 import { WorkflowRunStatus, workflowsFor, type Workflow, type WorkflowItem, type WorkflowView } from "../../shared/workflow";
 import type { Role, Workspace } from "../../shared/types";
@@ -32,6 +33,8 @@ export interface SchedulerDeps {
   neutralFolder: () => string;
   projectPath: (projectId: string) => string | undefined;
   defaultProvider: () => string;
+  /** A provider's cheapest model, from the catalogue; absent, the built-in one. */
+  cheapestModel?: (provider: string) => string;
   output: (root: string, workflow: Workflow, run: WorkflowOutputRun) => Promise<void>;
   changed?: () => void;
   validate?: (root: string) => Promise<HealthView["validate"]>;
@@ -53,8 +56,6 @@ function nextRunOf(pattern: string, from: Date): Date | null {
 
 export { validCron };
 
-export const cheapestModel = (provider: string): string =>
-  provider === "codex" ? "gpt-5.4-mini" : "haiku";
 
 function historicalResult(path: string | null): string | null {
   if (!path) return null;
@@ -128,6 +129,8 @@ function workingRole(workflow: Workflow, provider: string, project: string, conf
 export interface WorkflowRequestOptions {
   /** Whether the owner confirmed Full auto once; without it a Full auto workflow works at the default level. */
   fullAutoConfirmed?: boolean;
+  /** A provider's cheapest model, from the catalogue; absent, the built-in one. */
+  cheapestModel?: (provider: string) => string;
 }
 
 /** Resolves the working directory and read scope before asking the agent to run. */
@@ -190,7 +193,7 @@ ${output}`,
     ...common,
     cwd,
     tools: workflow.read === "none" ? (web ? web.slice(1) : "") : `Read,Grep,Glob${web}`,
-    role: { provider, model: workflow.model || cheapestModel(provider), instructions: "", readOnly: true, allowedCommands: [] },
+    role: { provider, model: workflow.model || (options.cheapestModel ?? staticCheapest)(provider), instructions: "", readOnly: true, allowedCommands: [] },
     ...(readScope ? { brain: readScope } : {}),
     ...(canReadBrain && canReadProject ? { addDirs: [root] } : {}),
   };
@@ -312,7 +315,7 @@ export class Scheduler {
       const project = workflow.projectId ? this.deps.projectPath(workflow.projectId) : undefined;
       const projects = workflowItemProjects(ws, root, workflow.projectId);
       const request = workflowRequest(workflow, ws, root, project, this.deps.neutralFolder(),
-        workflow.provider || this.deps.defaultProvider(), projects, { fullAutoConfirmed: this.deps.fullAutoConfirmed?.() === true });
+        workflow.provider || this.deps.defaultProvider(), projects, { fullAutoConfirmed: this.deps.fullAutoConfirmed?.() === true, ...(this.deps.cheapestModel ? { cheapestModel: this.deps.cheapestModel } : {}) });
       if (workflow.template === "brain-upkeep" && request.brain?.root === root)
         await this.addValidationWarnings(root, request);
       if (this.deps.root() !== root) throw new Error("The Brain changed before the workflow could start.");

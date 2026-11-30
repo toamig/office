@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { staticCheapest } from "../../../shared/catalogue";
 import { idFromName, roleFor } from "../../../shared/pipeline-presets";
 import type { Pipeline, Role } from "../../../shared/types";
 import type { RunService } from "../runs/service";
@@ -47,14 +48,14 @@ export function parseDraft(text: string, roles: Record<string, Pick<Role, "purpo
 
 /** Asks the cheapest agent to draft a pipeline from a sentence, for the owner to edit before saving. */
 export async function draftPipeline(
-  deps: { runs: RunService; provider: () => string; cwd: () => string },
+  deps: { runs: RunService; provider: () => string; model?: (provider: string) => string; cwd: () => string },
   description: string,
   roles: Record<string, Pick<Role, "purpose">>,
 ): Promise<Pipeline> {
   const provider = deps.provider();
   const handle = deps.runs.start({
     kind: "route", title: "Pipeline draft", providerId: provider, cwd: deps.cwd(), prompt: draftPrompt(description, roles), tools: "",
-    role: { provider, model: provider === "codex" ? "gpt-5.4-mini" : "haiku", instructions: "", readOnly: true, allowedCommands: [] },
+    role: { provider, model: (deps.model ?? staticCheapest)(provider), instructions: "", readOnly: true, allowedCommands: [] },
   });
   const result = await handle.result;
   if (!result.ok) throw new Error(result.error ?? "The agent could not draft a pipeline.");

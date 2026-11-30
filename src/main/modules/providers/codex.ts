@@ -2,12 +2,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse as parseToml } from "smol-toml";
-import type { Inventory } from "../../../shared/models";
+import type { ChatModel, Inventory } from "../../../shared/models";
 import type { Role } from "../../../shared/types";
 import { OFFICE_TOOL_GUIDANCE } from "../../../shared/office-tools";
 import { PERMISSION_TOOL_TIMEOUT_MS } from "../runs/mcp-config";
 import { resolveCommand, resolveTool, spawnStream } from "../../core/exec";
-import { codexChatModels } from "./chat-models";
+import { CODEX_FALLBACK_MODELS, codexChatModels } from "./chat-models";
 import { brainInstructions } from "../vault/scope";
 import { codexConfigPath, dataDir } from "../../core/paths";
 import { writeTextFile } from "../../core/settings";
@@ -54,6 +54,12 @@ function typedModels(): string[] {
 export function knownCodexModels(): string[] {
   const first = configuredModel();
   return [...(first ? [first] : []), ...typedModels().filter((m) => m !== first)];
+}
+
+/** The models to offer when Codex's own list could not be read: the configured and typed ones, then the built-in pair. */
+export function knownCodexChatModels(): ChatModel[] {
+  const known = knownCodexModels().map((id): ChatModel => ({ id, label: id, efforts: ["low", "medium", "high"] }));
+  return [...known, ...CODEX_FALLBACK_MODELS.filter((model) => !known.some((entry) => entry.id === model.id))];
 }
 
 /** Remembers a model the owner typed, since Codex has no command that lists models. */
@@ -188,6 +194,10 @@ export class CodexProvider implements Provider {
     return knownCodexModels();
   }
 
+  fallbackChatModels(): ChatModel[] {
+    return knownCodexChatModels();
+  }
+
   private catalog?: { cwd: string; until: number; value: ReturnType<typeof codexChatModels> };
 
   async chatModels(cwd: string) {
@@ -195,7 +205,10 @@ export class CodexProvider implements Provider {
       this.catalog = {
         cwd, until: Date.now() + 5 * 60_000,
         value: codexChatModels(this.command(["app-server"]), cwd, configuredModel())
-          .catch(() => ({ models: [], defaultModel: undefined })),
+          .catch(() => ({ models: [] as ChatModel[], defaultModel: undefined as ChatModel | undefined }))
+          .then((live) => live.models.length > 0 ? { ...live, fallback: false } : {
+            models: knownCodexChatModels(), defaultModel: live.defaultModel, fallback: true,
+          }),
       };
     }
     return this.catalog.value;
