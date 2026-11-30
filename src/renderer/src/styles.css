@@ -17,6 +17,12 @@ body,
   height: 100%;
 }
 
+/* The window never scrolls: the shell fills #root and each view scrolls inside its own area. */
+html,
+body {
+  overflow: hidden;
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -509,6 +515,40 @@ button,
   margin: 0 auto;
   padding: 0 18px;
   box-sizing: border-box;
+  /* Code, tables, diffs and cards break out of the column up to this width, centred on it. */
+  --chat-wide: max(100%, min(1100px, calc(100cqw - 36px)));
+}
+@container main (min-width: 1400px) {
+  .chat-column {
+    max-width: 880px;
+  }
+}
+@container main (min-width: 1900px) {
+  .chat-column {
+    max-width: 960px;
+  }
+}
+.chat-column pre,
+.chat-column table,
+.chat-column .ui-ask-card,
+.chat-column .ui-codeblock {
+  width: var(--chat-wide);
+  max-width: none;
+  margin-left: calc((100% - var(--chat-wide)) / 2);
+  box-sizing: border-box;
+}
+.bubble .bubble-edit {
+  opacity: 0;
+  transition: opacity var(--ease);
+}
+.bubble:hover .bubble-edit,
+.bubble:focus-within .bubble-edit {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bubble .bubble-edit {
+    transition: none;
+  }
 }
 .chat-scroll .chat-column {
   padding-top: 18px;
@@ -714,7 +754,7 @@ button,
 }
 .turn-footer {
   margin: 4px 0 10px;
-  color: var(--muted);
+  color: var(--faint);
   font-size: var(--text-xs);
 }
 .turn-footer[data-ok="false"] {

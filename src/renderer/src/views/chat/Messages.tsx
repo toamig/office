@@ -140,7 +140,7 @@ function OwnerMessage({ item, working, onEdit, onRewind }: {
         </div>}
         {rewind}
         {onEdit && (draft === undefined
-          ? <Button variant="ghost" size="sm" disabled={working} onClick={() => setDraft(item.text)}>Edit and resend</Button>
+          ? <span className="bubble-edit"><Button variant="ghost" size="sm" disabled={working} onClick={() => setDraft(item.text)}>Edit and resend</Button></span>
           : <div className="flex justify-end gap-2 pt-2">
             <Button size="sm" onClick={() => setDraft(undefined)}>Cancel</Button>
             <Button size="sm" variant="primary" disabled={sending || working || !draft.trim()} onClick={() => {
