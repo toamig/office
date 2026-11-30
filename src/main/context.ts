@@ -871,6 +871,7 @@ export async function createContext(
     lastAnswer: (id) => lastAnswer(agents, id),
     lookup: (caller, id) => reads.lookup(caller, id),
     confirmedFullAuto: () => box.current.confirmedFullAuto,
+    defaultAutonomy: () => box.current.autonomy,
   });
   const cloudTools = new OfficeCloud({
     state: () => orch.cloud.state(),

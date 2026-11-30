@@ -8,7 +8,7 @@ type Row = Record<string, unknown> & { id: string; status: string; running: bool
 const project = { id: "alpha", name: "Alpha", path: "alpha", pinned: false, archived: false };
 const workspace = { projects: [project], roles: { builder: { provider: "claude-code", instructions: "" } }, permissionProfiles: {}, pipelines: {}, workflows: [], automations: [] };
 
-function fixture(autonomy: string, limit = 2) {
+function fixture(autonomy: string | null, limit = 2, defaultAutonomy = "ask-first") {
   const bus = new Bus();
   const rows = new Map<string, Row>();
   const base = { provider: "claude-code", projectId: "alpha", cwd: "x", incognito: false, archivedAt: null, updatedAt: "t", lastOutputAt: null, mode: "chat" };
@@ -51,6 +51,7 @@ function fixture(autonomy: string, limit = 2) {
     lastAnswer: (id) => `answer of ${id}`,
     lookup: (_caller, id) => { const row = rows.get(id); return row && !row.incognito ? row as never : undefined; },
     confirmedFullAuto: () => true,
+    defaultAutonomy: () => defaultAutonomy,
     sleep: () => new Promise(() => undefined),
   });
   const build = new OfficeBuild({ workspace: () => workspace as never } as never);
@@ -161,6 +162,21 @@ describe("Office team tools", () => {
       await f.tool.answer("chat", f.tool.list("chat")[0]!.id, false);
       expect(await stop).toHaveProperty("error");
       expect(f.stopped).toEqual(["mine"]);
+    }
+  });
+
+  it("a chat without its own level works at the owner's default, for the team exception too", async () => {
+    for (const [fallback, asks] of [["act-on-risk", false], ["ask-first", true]] as const) {
+      const f = fixture(null, 5, fallback);
+      f.rows.set("mine", { id: "mine", status: "working", running: true, startedBy: "chat", title: "Mine", incognito: false, archivedAt: null, provider: "claude-code", projectId: "alpha", mode: "chat" });
+      const sent = f.call("office_send_to_session", { id: "mine", text: "go" });
+      if (asks) {
+        await vi.waitFor(() => expect(f.tool.list("chat")).toHaveLength(1));
+        expect(f.delivered).toEqual([]);
+        await f.tool.answer("chat", f.tool.list("chat")[0]!.id, true);
+      }
+      await sent;
+      expect(f.delivered).toEqual([["mine", "go"]]);
     }
   });
 

@@ -33,6 +33,8 @@ export interface TeamDeps {
   /** A session this chat may see (never incognito, never another project's private one). */
   lookup: (caller: SessionRow, id: string) => SessionRow | undefined;
   confirmedFullAuto: () => boolean;
+  /** The owner's default autonomy, which a chat without its own level works at. */
+  defaultAutonomy?: () => string;
   /** Pauses between checks; tests replace it. */
   sleep?: (ms: number) => Promise<void>;
 }
@@ -79,7 +81,9 @@ export class OfficeTeam {
   }
 
   private exempt(caller: SessionRow, target: SessionRow): boolean {
-    return target.startedBy === caller.id && (caller.autonomy === "act-on-risk" || caller.autonomy === "full-auto");
+    // A chat without its own level works at the owner's default, so that is the level that counts.
+    const level = caller.autonomy ?? this.deps.defaultAutonomy?.();
+    return target.startedBy === caller.id && (level === "act-on-risk" || level === "full-auto");
   }
 
   private target(caller: SessionRow, id: string): SessionRow {
