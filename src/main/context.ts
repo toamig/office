@@ -49,6 +49,7 @@ import { UsageService } from "./modules/usage/usage";
 import { draftPipeline } from "./modules/tasks/pipeline-draft";
 import { DevServers, stopWithSession } from "./modules/chat/dev-servers";
 import { OfficeTools } from "./modules/chat/office-tools";
+import { OfficeBuild } from "./modules/chat/office-build";
 import { OfficeReads } from "./modules/chat/office-reads";
 import { git } from "./modules/git/run";
 import { collectProjectFacts } from "./modules/brief/brief-facts";
@@ -826,8 +827,28 @@ export async function createContext(
     usage: () => agents.usage.summary(usageNames(store, agents.sessions)),
     cloud: () => orch.cloud.state(),
   });
+  const toolConfigService = new ToolConfigService({
+    home: userHome,
+    backups: () => join(dataDir(), "tool-backups"),
+    project: folderOf(notes.projects),
+  });
+  const build = new OfficeBuild({
+    workspace: () => store.state.workspace,
+    settings: () => box.current,
+    providers: agents.providers,
+    editor: orch.editor,
+    draft: (description) => draftPipeline(
+      { runs: agents.runs, provider: cheapestProvider, cwd: dataDir }, description, store.state.workspace?.roles ?? {}),
+    toolConfig: toolConfigService,
+    applySettings: (patch) => {
+      queueMicrotask(() => bus.emit("settings.changed", {}));
+      const { quietHours, ...rest } = patch;
+      box.current = updateSettings({ ...rest, ...(quietHours === undefined ? {} : { quietHours: quietHours ?? undefined }) } as Partial<MachineSettings>);
+      if (patch.briefEnabled === false) void agents.brief.run().catch(() => undefined);
+    },
+  });
   const officeTools = new OfficeTools({
-    reads, devServers, bus, store, settings: () => box.current, sessions: agents.sessions, explore: agents.explore,
+    reads, build, devServers, bus, store, settings: () => box.current, sessions: agents.sessions, explore: agents.explore,
     recorder: agents.recorder, ops: notes.ops, scheduler: orch.scheduler, editor: orch.editor, tasks: orch.tasks,
     workflowResults: orch.workflowResults,
   });
@@ -934,11 +955,6 @@ export async function createContext(
     bus.emit("setup.changed", {});
     void toolsMonitor.check().catch(() => undefined);
   });
-  const toolConfig = new ToolConfigService({
-    home: userHome,
-    backups: () => join(dataDir(), "tool-backups"),
-    project: folderOf(notes.projects),
-  });
   const setupState = (tools: ToolsMonitor["current"] = toolsMonitor.current): SetupState => {
     const s = box.current;
     const hooks = agents.hooks.status();
@@ -989,7 +1005,7 @@ export async function createContext(
     notifier,
     ntfy,
     ...agents,
-    toolConfig,
+    toolConfig: toolConfigService,
     requestRouter,
     officeTools,
     devServers,

@@ -33,6 +33,20 @@ export const officeCatalog = (Object.keys(officeTools) as OfficeTool[]).map((nam
 }));
 
 type Field = OfficeConfirmation["fields"][number];
+export type Output = Record<string, unknown>;
+/** What a tool will do once the owner approves, with what its card shows. */
+export type Mutation = {
+  title: string;
+  run: () => Promise<Output>;
+  fields: OfficeConfirmation["fields"];
+  preview?: OfficeConfirmation["preview"];
+  public?: boolean;
+  guard?: () => void;
+  /** The card shows at every autonomy level, Full auto included. Every tool added in M21 sets it. */
+  ask?: boolean;
+  /** The exact change, shown under Details. */
+  details?: string;
+};
 const labels: Record<string, string> = {
   name: "Name", projectId: "Project", prompt: "Prompt", schedule: "Schedule", model: "Model",
   output: "Result goes to", provider: "Agent tool", read: "May read", enabled: "Enabled",

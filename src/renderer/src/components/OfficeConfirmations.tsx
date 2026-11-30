@@ -79,6 +79,12 @@ function Confirmation({ card, sessionId, reload }: {
           ))}
         </dl>
       )}
+      {card.details && !editing && (
+        <details>
+          <summary className="ui-muted cursor-pointer">Details</summary>
+          <pre className="whitespace-pre-wrap break-words text-xs">{card.details}</pre>
+        </details>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button variant="primary" disabled={saving} onClick={() => void answer(true)}>Save</Button>
         {card.fields.length > 0 && <Button disabled={saving} onClick={() => {

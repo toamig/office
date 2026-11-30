@@ -14,19 +14,11 @@ import { slugify } from "../explore/files";
 import { readNote } from "../notes/notes";
 import { privateNotes } from "../vault/scope";
 import { allProfiles } from "../../../shared/permissions";
+import { isBuildCall, mergeEdits, type OfficeBuild } from "./office-build";
 import type { OfficeReads } from "./office-reads";
-import { fieldsPreview, isReadTool, officeCatalog, parseOfficeCall, toolFields, workflowPreview, type OfficeCall } from "./office-tool-plan";
+import { fieldsPreview, isReadTool, officeCatalog, parseOfficeCall, toolFields, workflowPreview, type Mutation, type OfficeCall, type Output } from "./office-tool-plan";
 
-type Deps = Pick<AppContext, "bus" | "sessions" | "settings" | "store" | "scheduler" | "editor" | "explore" | "recorder" | "ops" | "tasks" | "workflowResults"> & { devServers: DevServers; reads: OfficeReads };
-type Output = Record<string, unknown>;
-type Mutation = {
-  title: string;
-  run: () => Promise<Output>;
-  fields: OfficeConfirmation["fields"];
-  preview?: OfficeConfirmation["preview"];
-  public?: boolean;
-  guard?: () => void;
-};
+type Deps = Pick<AppContext, "bus" | "sessions" | "settings" | "store" | "scheduler" | "editor" | "explore" | "recorder" | "ops" | "tasks" | "workflowResults"> & { devServers: DevServers; reads: OfficeReads; build: OfficeBuild };
 type Waiting = {
   sessionId: string;
   root: string;
@@ -58,14 +50,15 @@ export class OfficeTools {
       const session = this.session(id);
       if (body["kind"] === "list") return { tools: officeCatalog };
       if (body["kind"] !== "call" || signal.aborted) throw new Error("Invalid Office tool request.");
-      const call = parseOfficeCall(body["name"], body["arguments"]);
+      const asked = parseOfficeCall(body["name"], body["arguments"]);
+      const call = asked.name === "office_create_pipeline" ? await this.deps.build.prepare(asked) : asked;
       if (call.name === "office_list_workflows") return this.catalog(session);
       if (isReadTool(call.name)) return await this.deps.reads.answer(session, call as Parameters<OfficeReads["answer"]>[1]);
       if (call.name === "office_open") return this.open(session, call.input);
       if (call.name === "office_preview_open") return this.previewOpen(session, call.input);
       if (call.name === "office_preview_start") return await this.previewStart(session, call, signal);
       const mutation = this.plan(session, call);
-      if (session.autonomy === "full-auto" && !mutation.public)
+      if (session.autonomy === "full-auto" && !mutation.public && !mutation.ask)
         return await this.apply(id, this.deps.settings().workspaceRoot, call, mutation);
       return await this.confirm(id, call, mutation, signal);
     } catch (error) {
@@ -84,6 +77,7 @@ export class OfficeTools {
     const card = {
       id, title: mutation.title, fields: mutation.fields,
       preview: mutation.preview ?? fieldsPreview(mutation.fields),
+      ...(mutation.details ? { details: mutation.details } : {}),
     };
     return new Promise((resolve) => {
       const abort = () => finish({ error: "The conversation ended." });
@@ -110,7 +104,7 @@ export class OfficeTools {
     if (edits && Object.keys(edits).length) {
       const allowed = new Set(waiting.card.fields.map((field) => field.key));
       if (Object.keys(edits).some((key) => !allowed.has(key))) throw new Error("That field cannot be edited.");
-      const call = parseOfficeCall(waiting.call.name, { ...waiting.call.input, ...edits });
+      const call = parseOfficeCall(waiting.call.name, mergeEdits(waiting.call, edits));
       mutation = this.plan(session, call);
     }
     this.waiting.delete(id);
@@ -277,6 +271,7 @@ export class OfficeTools {
   }
 
   private plan(session: SessionRow, call: OfficeCall): Mutation {
+    if (isBuildCall(call)) return this.deps.build.plan(call, this.deps.settings().confirmedFullAuto);
     if (call.name === "office_create_workflow" || call.name === "office_update_workflow" || call.name === "office_run_workflow")
       return this.workflowPlan(session, call);
     if (call.name === "office_resolve_item") {
