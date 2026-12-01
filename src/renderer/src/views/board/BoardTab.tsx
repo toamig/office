@@ -208,7 +208,7 @@ export function BoardTab({
           Start one to run a pipeline. You approve between stages.
         </EmptyState>
       )}
-      <div className="board-columns">
+      {list.length > 0 && <div className="board-columns">
         {columns.map((c) => (
           <div key={c.id} data-testid={`column-${c.id}`} className="grid content-start gap-2">
             <h3 className="ui-group">
@@ -219,7 +219,7 @@ export function BoardTab({
             ))}
           </div>
         ))}
-      </div>
+      </div>}
     </div>
   );
   return (

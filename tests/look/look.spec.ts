@@ -39,10 +39,10 @@ for (const size of SIZES) {
       // The owner works in the dark theme.
       await page.evaluate(() => window.office.invoke("settings.set", { theme: "dark" }));
       // Some history so Home, Sessions and Usage have something to show.
+      await page.evaluate(() => window.office.invoke("sessions.start", { projectId: "beta", providerId: "codex", mode: "chat" }));
       await page.evaluate(() => window.office.invoke("sessions.start", { projectId: "alpha", providerId: "claude-code", mode: "chat" }));
       // A month of mixed usage, filed under real sessions and workflows, so the Usage page has something to show.
       const targets = await page.evaluate(async () => {
-        await window.office.invoke("sessions.start", { projectId: "beta", providerId: "codex", mode: "chat" });
         const sessions = await window.office.invoke("sessions.list", {});
         const workflows = await window.office.invoke("workflows.list");
         return {

@@ -195,7 +195,7 @@ function ProjectRow({ p }: { p: ProjectSummary }) {
           <PrCell projectId={p.id} />
         </>
       )}
-      <span className="ui-line-sub">
+      <span className="ui-muted">
         <Time iso={p.lastActivity} />
       </span>
     </div>
