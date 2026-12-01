@@ -49,6 +49,17 @@ export function isGithubOrigin(url: string | null): boolean {
   return url !== null && /(^|[@/])github\.com[:/]/i.test(url);
 }
 
+/**
+ * "owner/name" of a GitHub origin, for gh's --repo flag. Without it gh starts git to find the repository, and on
+ * Windows a console program started by gh (which Office starts with no console) opens a visible window: one flash
+ * per project every time the Projects page asks for pull requests and CI.
+ */
+export function githubRepo(url: string | null): string | null {
+  if (!isGithubOrigin(url)) return null;
+  const match = /github\.com[:/]+([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i.exec(url ?? "");
+  return match ? `${match[1]}/${match[2]}` : null;
+}
+
 export const PR_FIELDS = "number,title,state,headRefName,reviewDecision,url";
 export const RUN_FIELDS = "status,conclusion,name,headBranch,url,workflowDatabaseId";
 
@@ -58,9 +69,11 @@ export async function fetchOverview(
   origin: string | null,
 ): Promise<GithubOverview> {
   if (!isGithubOrigin(origin)) return { isGithub: false, prs: [], runs: [] };
+  const repo = githubRepo(origin);
+  const target = repo ? ["--repo", repo] : [];
   const [prs, runs] = await Promise.all([
-    run("gh", ["pr", "list", "--json", PR_FIELDS], { cwd: repoPath, timeoutMs: 30_000 }),
-    run("gh", ["run", "list", "--limit", "5", "--json", RUN_FIELDS], {
+    run("gh", ["pr", "list", ...target, "--json", PR_FIELDS], { cwd: repoPath, timeoutMs: 30_000 }),
+    run("gh", ["run", "list", ...target, "--limit", "5", "--json", RUN_FIELDS], {
       cwd: repoPath,
       timeoutMs: 30_000,
     }),
@@ -75,9 +88,10 @@ export async function fetchOverview(
 }
 
 /** CI alerts are useful only for workflows that the repository can still run. */
-async function relevantRuns(repoPath: string, runs: RunInfo[]): Promise<RunInfo[]> {
+async function relevantRuns(repoPath: string, runs: RunInfo[], repo: string | null): Promise<RunInfo[]> {
   if (!runs.some((entry) => entry.conclusion === "failure")) return runs;
-  const api = (path: string, flags: string[]) => run("gh", ["api", `repos/{owner}/{repo}/${path}`, ...flags], {
+  // The named repository, not gh's {owner}/{repo} placeholders, which make gh start git to fill them in.
+  const api = (path: string, flags: string[]) => run("gh", ["api", `repos/${repo ?? "{owner}/{repo}"}/${path}`, ...flags], {
     cwd: repoPath, timeoutMs: 30_000,
   });
   const [permissions, workflows, files] = await Promise.all([
@@ -130,9 +144,10 @@ export class GithubService {
         if (this.live.delete(p.id)) this.onChange?.();
         return;
       }
+      const repo = githubRepo(await readOrigin(this.deps.projects.absPath(p)));
       const [runs, reviews] = await Promise.all([
-        relevantRuns(this.deps.projects.absPath(p), info.runs),
-        this.notifyReviewRequests(p.id, p.name),
+        relevantRuns(this.deps.projects.absPath(p), info.runs, repo),
+        this.notifyReviewRequests(p.id, p.name, repo),
       ]);
       this.notifyFailures(p.id, p.name, runs);
       // The newest finished run decides: red while it failed, gone once a later run passed.
@@ -156,12 +171,12 @@ export class GithubService {
     }
   }
 
-  private async notifyReviewRequests(projectId: string, name: string): Promise<PrInfo[]> {
+  private async notifyReviewRequests(projectId: string, name: string, repo: string | null): Promise<PrInfo[]> {
     const project = this.deps.projects.find(projectId);
     if (!project) return [];
     const out = await run(
       "gh",
-      ["pr", "list", "--search", "review-requested:@me", "--json", PR_FIELDS],
+      ["pr", "list", ...(repo ? ["--repo", repo] : []), "--search", "review-requested:@me", "--json", PR_FIELDS],
       {
         cwd: this.deps.projects.absPath(project),
         timeoutMs: 30_000,
