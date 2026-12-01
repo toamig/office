@@ -40,12 +40,15 @@ export async function failedRunDetails(
   exec: (cmd: string, args: string[], cwd: string) => Promise<{ code: number; stdout: string; stderr: string }>,
   id: string,
   dir: string,
+  /** "owner/name": gh then never starts git to find the repository (a visible window on Windows). */
+  repo?: string | null,
 ): Promise<{ step: string | null; text: string }> {
-  const logs = await exec("gh", ["run", "view", id, "--log-failed"], dir);
+  const target = repo ? ["--repo", repo] : [];
+  const logs = await exec("gh", ["run", "view", id, ...target, "--log-failed"], dir);
   if (logs.code === 0) return trimFailedLog(logs.stdout);
   const missing = "GitHub no longer has this run's log";
   try {
-    const result = await exec("gh", ["run", "view", id, "--json", "jobs"], dir);
+    const result = await exec("gh", ["run", "view", id, ...target, "--json", "jobs"], dir);
     if (result.code !== 0) return { step: null, text: missing };
     const data = JSON.parse(result.stdout) as { jobs?: Array<{
       name?: string; conclusion?: string; steps?: Array<{ name?: string; conclusion?: string }>;

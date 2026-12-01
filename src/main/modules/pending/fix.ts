@@ -212,7 +212,7 @@ export class FixService {
           throw new IpcFailure("no-folder", "Office does not know where this project lives");
         const id = run ? runIdOf(run.url) : null;
         const { step, text: output } = id
-          ? await failedRunDetails(deps.exec, id, dir)
+          ? await failedRunDetails(deps.exec, id, dir, /github[.]com[/]([^/]+[/][^/]+)[/]/.exec(run?.url ?? "")?.[1] ?? null)
           : { step: null, text: "" };
         const branch = run?.headBranch || "the branch";
         return {

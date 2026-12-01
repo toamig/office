@@ -5,6 +5,7 @@ import { Workspace as WorkspaceSchema } from "../../../shared/schemas";
 import type { Workspace } from "../../../shared/types";
 import { IpcFailure } from "../../core/ipc";
 import { run } from "../../core/exec";
+import { githubRepo } from "../github/gh";
 import { writeTextFile } from "../../core/settings";
 import { projectFolder } from "../../core/util";
 import { folderName, slugify } from "../explore/files";
@@ -308,7 +309,10 @@ export class OnboardingService {
   /** Whether GitHub says the code repo is public: "PUBLIC", "PRIVATE", "INTERNAL", or null when gh cannot say. */
   private async visibilityOf(dir: string): Promise<string | null> {
     if (!existsSync(dir)) return null;
-    const out = await run("gh", ["repo", "view", "--json", "visibility"], {
+    // Named, so gh never starts git to find the repository (a visible window on Windows).
+    const origin = await git(dir, ["remote", "get-url", "origin"], { timeoutMs: 10_000 });
+    const repo = origin.code === 0 ? githubRepo(firstLine(origin.stdout)) : null;
+    const out = await run("gh", ["repo", "view", ...(repo ? [repo] : []), "--json", "visibility"], {
       cwd: dir,
       timeoutMs: 20_000,
     });
